@@ -146,7 +146,8 @@ gyms, LAN sync, Pro AI chat. Shared tables in `data.db`: `meals`, `workouts`,
 2. Write the change log for every insert, update and delete.
 3. Exclude `data.db` from cloud backup.
 4. "Your data" screen on the shared headless logic.
-5. Encrypted export/restore replacing the plain export.
+5. Encrypted export/restore replacing the plain export (done: encrypted export and merge restore
+   are wired into Fitnexx, and private settings travel in the sealed `extra`).
 6. Optional sign-in: every screen works signed out; Pro and sync ask for an
    account.
 7. Weight trend with the exponentially weighted average.

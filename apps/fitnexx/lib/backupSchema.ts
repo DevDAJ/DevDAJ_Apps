@@ -38,6 +38,45 @@ const SCHEMA: Record<string, (v: unknown) => boolean> = {
   [KEYS.PRO]: (v) => typeof v === "boolean",
 };
 
+/** Private AsyncStorage settings that travel in a backup's sealed `extra`. */
+export const EXTRA_KEYS = [
+  KEYS.TEMPLATES,
+  KEYS.MEAL_TEMPLATES,
+  KEYS.SCHEDULE,
+  KEYS.GYMS,
+  KEYS.METRICS_REMINDER,
+  KEYS.REMINDERS,
+] as const;
+
+/** True when a parsed JSON value matches the schema for `key`. */
+export function isValidKeyedValue(key: string, value: unknown): boolean {
+  const valid = SCHEMA[key];
+  return valid ? valid(value) : false;
+}
+
+/** Validates the sealed `extra` from a backup and returns the raw AsyncStorage pairs to write. */
+export function parseBackupExtra(extra: unknown): [string, string][] {
+  if (typeof extra !== "object" || extra === null || Array.isArray(extra)) {
+    throw new Error("The backup's settings are damaged.");
+  }
+  const raw = extra as Record<string, unknown>;
+  const entries: [string, string][] = [];
+  for (const key of EXTRA_KEYS) {
+    if (!(key in raw)) continue;
+    const value = raw[key];
+    if (typeof value !== "string") throw new Error("The backup's settings are damaged.");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      throw new Error("The backup's settings are damaged.");
+    }
+    if (!isValidKeyedValue(key, parsed)) throw new Error("The backup's settings are damaged.");
+    entries.push([key, value]);
+  }
+  return entries;
+}
+
 export function parseImport(raw: string): Record<string, unknown> {
   let parsed: unknown;
   try {

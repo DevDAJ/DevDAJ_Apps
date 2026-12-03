@@ -106,7 +106,8 @@ transaction on the same connection, so all writes commit or roll back together.
 A `tx` handle used after its task finishes throws. Each table needs a single
 primary-key column. `importOps(ops)` adds operations received from another
 device or a backup to the log, rebuilds every keyed table from the full log and
-returns how many were new.
+returns how many were new. `versionVector()` and `opsAfter(vector)` report
+exactly which operations another device is missing.
 
 ## Data key (`@devdaj/app-data/keys`)
 
@@ -187,6 +188,56 @@ wrapped keys from the file and needs the passphrase or recovery key once. Failur
 
 `createBackup({ ..., extra })` seals app settings that live outside the change log, and restore
 returns them as `extra` for the app to validate and apply.
+
+## Sync sessions (`@devdaj/app-data/sync`)
+
+The session layer is transport-agnostic. A transport supplies a `SyncChannel` with `send(text)` and
+`receive()` for whole messages in order; it owns framing, timeouts and closing. Every payload is a
+JSON object with `t`, `v: 2` and `app`, and every secret payload is a base64url sealed box bound to
+a context (pairing secret, session, step), so a reordered or replayed message cannot be opened.
+
+Pairing uses a one-time secret from the responder's QR code:
+
+```ts
+import { createPairingSecret, handleIncoming, pairWithPeer } from "@devdaj/app-data/sync";
+
+// Responder on the listening side, once per incoming connection:
+await handleIncoming(ctx, channel, {
+  takePairingSecret: () => takeOnce(), // returns and clears the current secret, else null
+  onPeer: (peer) => rememberPeer(peer),
+});
+
+// Initiator after scanning the QR code:
+const { device } = await pairWithPeer(ctx, channel, secret);
+```
+
+The initiator seals its `{ device, host, port }` with the secret. The responder opens it, consumes
+the secret whether or not it matches, and seals back the wrapped passphrase and recovery keys. A
+fresh device imports those wrapped keys but still needs its passphrase before it can decrypt
+anything, so the secret never carries the raw data key. A second attempt with the same secret fails
+with `wrong_secret`.
+
+A sync runs four steps, both sides holding the data key:
+
+1. The initiator picks a random `session` and seals its `{ device, host, port, vector }`.
+2. The responder seals its vector and every operation the initiator lacks.
+3. The initiator imports those operations, then seals its own missing operations.
+4. The responder imports them, merges any extras and answers `done`.
+
+Every operation the peer lacks travels in one sealed message. That is fine for months of personal
+data; page it when logs grow past about 10 MB. `syncWithPeer(ctx, channel)` is the initiator and
+resolves with `{ imported, peer }` after `done`. `handleIncoming` is the responder and resolves with
+`{ kind, imported, peer }`, where `kind` is `pair` or `sync`.
+
+Optional app settings live outside the change log behind a `SyncExtra` hook: `get()` returns the
+local value, and `merge(remote)` validates and stores the merged result, which the initiator sends
+back so both sides keep the same value.
+
+`ctx` is `{ app, writer, keys, crypto, self }`, where `self` is this device's `writer.device`, host
+and listening port. Failures are `SyncError` with a stable code: `protocol`, `wrong_app`,
+`wrong_secret`, `wrong_key`, `locked`, `version` or `busy`. `crypto` is
+`{ generateDataKey, sealBatch, openBatch }`, normally from `createCrypto(sodium)`.
+`createPairingSecret(crypto)` returns the base64url 32-byte secret to put in the QR code.
 
 ## Development
 

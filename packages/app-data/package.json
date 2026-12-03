@@ -15,6 +15,7 @@
     "./writer": "./src/writer.ts",
     "./keys": "./src/keys.ts",
     "./backup": "./src/backup.ts",
+    "./sync": "./src/sync.ts",
     "./app.plugin.js": "./app.plugin.js",
     "./package.json": "./package.json"
   },

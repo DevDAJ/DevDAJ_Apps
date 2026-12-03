@@ -68,10 +68,42 @@ export interface Writer {
   opsSince(afterSeq: number, limit?: number): Promise<{ seq: number; op: Operation }[]>;
   /** Adds remote or restored operations to the log and rebuilds every keyed table from the full log. Returns how many were new. */
   importOps(ops: unknown[]): Promise<number>;
+  /** For each device that wrote any logged op, the greatest hlc held here. */
+  versionVector(): Promise<Record<string, string>>;
+  /** Logged ops the holder of `vector` lacks: devices missing from it, or hlc greater than its entry. Oldest first (by seq). */
+  opsAfter(vector: Record<string, string>): Promise<Operation[]>;
 }
 
 function hasOwn(target: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(target, key);
+}
+
+function setOwn<T>(target: Record<string, T>, key: string, value: T): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
+
+function parseVersionVector(vector: Record<string, string>): Array<[string, string]> {
+  if (typeof vector !== "object" || vector === null || Array.isArray(vector)) {
+    throw new Error("Invalid version vector");
+  }
+  const entries: Array<[string, string]> = [];
+  for (const [device, hlc] of Object.entries(vector)) {
+    if (!DEVICE.test(device)) throw new Error("Invalid version vector");
+    let decoded: Hlc;
+    try {
+      decoded = decodeHlc(hlc);
+    } catch {
+      throw new Error("Invalid version vector");
+    }
+    if (decoded.device !== device) throw new Error("Invalid version vector");
+    entries.push([device, hlc]);
+  }
+  return entries;
 }
 
 function keyColumnOf(keys: Record<string, string>, table: string): string | undefined {
@@ -272,6 +304,16 @@ export async function openWriter(db: WriterDb, options: WriterOptions): Promise<
     });
   }
 
+  async function versionVector(): Promise<Record<string, string>> {
+    const rows = await db.getAllAsync<{ device: string; hlc: string }>(
+      `SELECT substr(hlc, 22) AS device, MAX(hlc) AS hlc FROM ${LOG_TABLE} GROUP BY device`,
+      [],
+    );
+    const vector: Record<string, string> = {};
+    for (const row of rows) setOwn(vector, row.device, row.hlc);
+    return vector;
+  }
+
   return {
     device,
 
@@ -293,6 +335,32 @@ export async function openWriter(db: WriterDb, options: WriterOptions): Promise<
         [afterSeq, limit],
       );
       return rows.map((row) => ({ seq: row.seq, op: parseOperation(JSON.parse(row.op)) }));
+    },
+
+    versionVector,
+
+    // Each device logs its own ops in increasing hlc, and every exchange imports all ops above the peer's
+    // entry in one transaction, so a peer always holds a prefix of each device's ops.
+    async opsAfter(vector: Record<string, string>): Promise<Operation[]> {
+      const known = new Map(parseVersionVector(vector));
+      const local = await versionVector();
+      const clauses: string[] = [];
+      const params: SqlValue[] = [];
+      for (const device of Object.keys(local)) {
+        if (!known.has(device)) {
+          clauses.push(`substr(hlc, 22) = ?`);
+          params.push(device);
+          continue;
+        }
+        clauses.push(`(substr(hlc, 22) = ? AND hlc > ?)`);
+        params.push(device, known.get(device) as string);
+      }
+      if (clauses.length === 0) return [];
+      const rows = await db.getAllAsync<{ op: string }>(
+        `SELECT op FROM ${LOG_TABLE} WHERE ${clauses.join(" OR ")} ORDER BY seq ASC`,
+        params,
+      );
+      return rows.map((row) => parseOperation(JSON.parse(row.op)));
     },
 
     async importOps(ops: unknown[]): Promise<number> {

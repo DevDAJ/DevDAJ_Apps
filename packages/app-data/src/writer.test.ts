@@ -426,6 +426,93 @@ describe("opsSince", () => {
   });
 });
 
+describe("version vectors", () => {
+  function twoWriters() {
+    const a = setup();
+    const b = setup();
+    return {
+      a,
+      b,
+      wa: writer(a.db, { newDeviceId: () => "dev_a" }),
+      wb: writer(b.db, { newDeviceId: () => "dev_b" }),
+    };
+  }
+
+  test("tracks the greatest hlc per device after local writes and imports", async () => {
+    const { wa, wb } = twoWriters();
+    const asyncWa = await wa;
+    const asyncWb = await wb;
+    await asyncWa.write("items", [{ kind: "set", row: "a1", fields: { name: "A1" } }]);
+    const latestA = await asyncWa.write("items", [
+      { kind: "set", row: "a2", fields: { name: "A2" } },
+    ]);
+    const firstB = await asyncWb.write("items", [
+      { kind: "set", row: "b1", fields: { name: "B1" } },
+    ]);
+
+    expect(await asyncWa.versionVector()).toEqual({ dev_a: latestA[0].hlc });
+    expect(await asyncWb.versionVector()).toEqual({ dev_b: firstB[0].hlc });
+
+    await asyncWb.importOps((await asyncWa.opsSince(0)).map(({ op }) => op));
+    expect(await asyncWb.versionVector()).toEqual({
+      dev_a: latestA[0].hlc,
+      dev_b: firstB[0].hlc,
+    });
+
+    await asyncWa.importOps((await asyncWb.opsSince(0)).map(({ op }) => op));
+    expect(await asyncWa.versionVector()).toEqual({
+      dev_a: latestA[0].hlc,
+      dev_b: firstB[0].hlc,
+    });
+  });
+
+  test("opsAfter returns everything for an empty vector and only missing ops for a peer", async () => {
+    const { wa, wb } = twoWriters();
+    const asyncWa = await wa;
+    const asyncWb = await wb;
+    const aFirst = await asyncWa.write("items", [
+      { kind: "set", row: "a1", fields: { name: "A1" } },
+    ]);
+    const aSecond = await asyncWa.write("items", [
+      { kind: "set", row: "a2", fields: { name: "A2" } },
+    ]);
+    const bFirst = await asyncWb.write("items", [
+      { kind: "set", row: "b1", fields: { name: "B1" } },
+    ]);
+    await asyncWb.write("items", [{ kind: "set", row: "b2", fields: { name: "B2" } }]);
+
+    await asyncWb.importOps([aFirst[0]]);
+    await asyncWa.importOps([bFirst[0]]);
+
+    const peer = await asyncWb.versionVector();
+    expect(await asyncWa.opsAfter(peer)).toEqual([aSecond[0]]);
+    expect(await asyncWa.opsAfter({})).toEqual([aFirst[0], aSecond[0], bFirst[0]]);
+    expect(await asyncWa.opsAfter({ dev_a: aSecond[0].hlc })).toEqual([bFirst[0]]);
+  });
+
+  test("rejects an invalid version vector", async () => {
+    const { wa } = twoWriters();
+    const w = await wa;
+    const [op] = await w.write("items", [{ kind: "set", row: "a1", fields: { name: "A1" } }]);
+    const other = { ...op, hlc: op.hlc.replace("-dev_a", "-dev_b"), id: op.id };
+
+    const bad: unknown[] = [
+      null,
+      [],
+      "dev_a",
+      { "bad-device": op.hlc },
+      { dev_a: "not-an-hlc" },
+      { dev_a: other.hlc },
+      { dev_a: 42 },
+    ];
+    for (const vector of bad) {
+      await expect(w.opsAfter(vector as Record<string, string>)).rejects.toThrow(
+        "Invalid version vector",
+      );
+    }
+  });
+});
+
 describe("importOps", () => {
   function twoWriters() {
     const a = setup();

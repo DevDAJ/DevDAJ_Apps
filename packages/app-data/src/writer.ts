@@ -1,14 +1,19 @@
 import {
+  applyOps,
+  compareHlc,
   decodeHlc,
+  emptyState,
   encodeHlc,
+  hlcReceive,
   hlcTick,
+  materializeTable,
   parseOperation,
   type Hlc,
   type Operation,
 } from "./changelog";
 import { isValidAppName, type SqlValue } from "./shared";
 
-// Remote operations are not applied here yet; sync step 6 rebuilds tables from the log with applyOps.
+// Imported operations are merged into the log, then every keyed table is rebuilt from the full log.
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]{0,63}$/;
 const DEVICE = /^[A-Za-z0-9_]{1,64}$/;
@@ -61,6 +66,8 @@ export interface Writer {
   transaction<T>(task: (tx: WriterTransaction) => Promise<T>): Promise<T>;
   /** Logged operations with seq > afterSeq, oldest first, at most `limit` (default 500). */
   opsSince(afterSeq: number, limit?: number): Promise<{ seq: number; op: Operation }[]>;
+  /** Adds remote or restored operations to the log and rebuilds every keyed table from the full log. Returns how many were new. */
+  importOps(ops: unknown[]): Promise<number>;
 }
 
 function hasOwn(target: object, key: string): boolean {
@@ -286,6 +293,70 @@ export async function openWriter(db: WriterDb, options: WriterOptions): Promise<
         [afterSeq, limit],
       );
       return rows.map((row) => ({ seq: row.seq, op: parseOperation(JSON.parse(row.op)) }));
+    },
+
+    async importOps(ops: unknown[]): Promise<number> {
+      if (!Array.isArray(ops)) throw new Error("Expected an array of operations");
+      return transaction(async (tx) => {
+        const parsed: Operation[] = [];
+        for (const value of ops) {
+          const op = parseOperation(value);
+          if (op.app !== app) throw new Error(`Operation app does not match: ${op.app}`);
+          if (op.kind !== "purge_app" && keyColumnOf(keys, op.table) === undefined) {
+            throw new Error(`Unknown table: ${op.table}`);
+          }
+          parsed.push(op);
+        }
+
+        let inserted = 0;
+        for (const op of parsed) {
+          const result = await db.runAsync(
+            `INSERT OR IGNORE INTO ${LOG_TABLE} (id, hlc, op) VALUES (?, ?, ?)`,
+            [op.id, op.hlc, JSON.stringify(op)],
+          );
+          inserted += result.changes;
+        }
+        if (inserted === 0) return 0;
+
+        const meta = await tx.getFirst<{ value: string }>(
+          `SELECT value FROM ${META_TABLE} WHERE key = ?`,
+          ["hlc"],
+        );
+        const local = meta ? decodeHlc(meta.value) : hlcTick(null, now(), device);
+        let maxRemote = parsed[0].hlc;
+        for (const op of parsed) {
+          if (compareHlc(op.hlc, maxRemote) > 0) maxRemote = op.hlc;
+        }
+        await setMeta("hlc", encodeHlc(hlcReceive(local, decodeHlc(maxRemote), now())));
+
+        // shortcut: rebuilds every keyed table from the whole log on each import, fine until logs reach ~100k ops; compaction (sync step 9) makes it incremental.
+        const logged = await tx.getAll<{ op: string }>(
+          `SELECT op FROM ${LOG_TABLE} ORDER BY seq`,
+          [],
+        );
+        const state = applyOps(
+          emptyState(),
+          logged.map((row) => parseOperation(JSON.parse(row.op))),
+        );
+
+        const tables = Object.keys(keys);
+        for (const table of [...tables].reverse()) {
+          await db.runAsync(`DELETE FROM "${table}"`, []);
+        }
+        for (const table of tables) {
+          const keyColumn = keys[table];
+          for (const [row, fields] of materializeTable(state, app, table)) {
+            const entries = Object.entries(fields);
+            const columns = entries.map(([field]) => `"${field}"`).join(", ");
+            const placeholders = entries.map(() => "?").join(", ");
+            await db.runAsync(
+              `INSERT INTO "${table}" ("${keyColumn}", ${columns}) VALUES (?, ${placeholders})`,
+              [row, ...entries.map(([, value]) => value)],
+            );
+          }
+        }
+        return inserted;
+      });
     },
   };
 }

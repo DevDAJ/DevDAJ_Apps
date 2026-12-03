@@ -47,7 +47,7 @@ import {
 } from "../../lib/export";
 import { storage } from "../../lib/storage";
 import { useAppStore } from "../../lib/store";
-import { createNewSyncGroup } from "../../lib/sync";
+import { forgetSyncPeer } from "../../lib/sync";
 import { getTelemetryConsent, setTelemetryConsent } from "../../lib/telemetry";
 import { colors, spacing } from "../../lib/theme";
 import type { BodyMetrics, HabitReminder, MetricsReminder, WeightUnit } from "../../lib/types";
@@ -249,7 +249,7 @@ export default function SettingsScreen() {
             await AsyncStorage.clear();
             await storage.clearSharedData();
             await clearLegacyAIKeys();
-            await createNewSyncGroup();
+            await forgetSyncPeer();
             clearCache();
             useAppStore.getState().loadAll();
             Alert.alert("Done", "All data cleared.");

@@ -3,113 +3,107 @@ import { KEYS } from "./backupSchema";
 import {
   buildPairingCode,
   createEmptySyncTombstones,
-  mergeSyncData,
+  type ExtraSyncData,
+  mergeSyncExtra,
   parsePairingCode,
-  parseSyncData,
-  type SyncData,
-  stripDeviceLocalData,
+  parseSyncExtra,
+  parseSyncPeer,
 } from "./syncProtocol";
 
-const emptyData = (): SyncData => ({
-  [KEYS.WORKOUTS]: [],
+const SECRET = "A".repeat(43);
+
+const emptyExtra = (): ExtraSyncData => ({
   [KEYS.TEMPLATES]: [],
-  [KEYS.WEIGHT_UNIT]: "kg",
   [KEYS.SCHEDULE]: null,
-  [KEYS.MEALS]: [],
   [KEYS.MEAL_TEMPLATES]: [],
-  [KEYS.BODY_METRICS]: [],
   [KEYS.GYMS]: [],
-  [KEYS.DAILY_CALORIE_GOAL]: null,
-  [KEYS.WATER]: {},
   [KEYS.SYNC_TOMBSTONES]: createEmptySyncTombstones(),
 });
 
 describe("sync protocol", () => {
-  test("round-trips a pairing QR", () => {
-    const pairing = {
-      token: "7ad36a11-8b9b-4e67-9a36-60f15441b1d2",
-      host: "192.168.1.14",
-      port: 47612,
-    };
+  test("round-trips a version 2 pairing QR", () => {
+    const pairing = { host: "192.168.1.14", port: 47613, secret: SECRET };
     expect(parsePairingCode(buildPairingCode(pairing))).toEqual(pairing);
   });
 
-  test("rejects malformed pairing codes", () => {
+  test("rejects malformed and version 1 pairing codes", () => {
     expect(() => parsePairingCode("https://example.com")).toThrow();
     expect(() =>
-      parsePairingCode("fitnexx://sync?token=bad&host=192.168.1.14&port=47612"),
+      parsePairingCode(`fitnexx://sync?v=2&host=192.168.1.14&port=47613&secret=short`),
     ).toThrow();
+    expect(() =>
+      parsePairingCode(
+        "fitnexx://sync?token=7ad36a11-8b9b-4e67-9a36-60f15441b1d2&host=192.168.1.14&port=47612",
+      ),
+    ).toThrow("older Fitnexx");
   });
 
-  test("rejects malformed sync data", () => {
-    expect(() => parseSyncData({ ...emptyData(), [KEYS.WORKOUTS]: "not an array" })).toThrow(
-      KEYS.WORKOUTS,
+  test("reads only version 2 stored peers", () => {
+    const peer = { device: "abc123", host: "192.168.1.14", port: 47613 };
+    expect(parseSyncPeer({ v: 2, ...peer })).toEqual(peer);
+    expect(parseSyncPeer({ host: "192.168.1.14", port: 47612 })).toBeNull();
+    expect(parseSyncPeer({ v: 2, ...peer, device: "bad-id" })).toBeNull();
+  });
+
+  test("rejects malformed extra data", () => {
+    expect(() => parseSyncExtra({ ...emptyExtra(), [KEYS.GYMS]: "not an array" })).toThrow(
+      KEYS.GYMS,
     );
-    expect(() => parseSyncData({ ...emptyData(), [KEYS.SYNC_TOMBSTONES]: [] })).toThrow(
+    expect(() => parseSyncExtra({ ...emptyExtra(), [KEYS.SYNC_TOMBSTONES]: [] })).toThrow(
       KEYS.SYNC_TOMBSTONES,
     );
   });
 
   test("unions records and lets incoming conflicts win", () => {
-    const local = emptyData();
-    local[KEYS.WORKOUTS] = [
-      { id: "shared", date: "2026-09-01", title: "Local" },
-      { id: "local", date: "2026-08-01", title: "Keep" },
+    const local = emptyExtra();
+    local[KEYS.TEMPLATES] = [
+      { id: "shared", name: "Local" },
+      { id: "local", name: "Keep" },
     ];
-    const incoming = emptyData();
-    incoming[KEYS.WORKOUTS] = [
-      { id: "shared", date: "2026-09-02", title: "Incoming" },
-      { id: "remote", date: "2026-09-03", title: "Add" },
+    const incoming = emptyExtra();
+    incoming[KEYS.TEMPLATES] = [
+      { id: "shared", name: "Incoming" },
+      { id: "remote", name: "Add" },
     ];
 
-    expect(mergeSyncData(local, incoming)[KEYS.WORKOUTS]).toEqual([
-      { id: "remote", date: "2026-09-03", title: "Add" },
-      { id: "shared", date: "2026-09-02", title: "Incoming" },
-      { id: "local", date: "2026-08-01", title: "Keep" },
+    expect(mergeSyncExtra(local, incoming)[KEYS.TEMPLATES]).toEqual([
+      { id: "shared", name: "Incoming" },
+      { id: "local", name: "Keep" },
+      { id: "remote", name: "Add" },
     ]);
   });
 
-  test("keeps meal photos local", () => {
-    const local = emptyData();
-    local[KEYS.MEALS] = [{ id: "meal", date: "2026-09-01", name: "Local", imageUri: "file://a" }];
-    const incoming = emptyData();
-    incoming[KEYS.MEALS] = [{ id: "meal", date: "2026-09-01", name: "Incoming" }];
-
-    const merged = mergeSyncData(local, incoming);
-    expect(merged[KEYS.MEALS]).toEqual([
-      {
-        id: "meal",
-        date: "2026-09-01",
-        name: "Incoming",
-        imageUri: "file://a",
-      },
-    ]);
-    expect(stripDeviceLocalData(merged)[KEYS.MEALS]).toEqual([
-      { id: "meal", date: "2026-09-01", name: "Incoming" },
-    ]);
+  test("merging the merged value again converges", () => {
+    const a = emptyExtra();
+    a[KEYS.GYMS] = [{ id: "a" }];
+    const b = emptyExtra();
+    b[KEYS.GYMS] = [{ id: "b" }];
+    b[KEYS.SYNC_TOMBSTONES] = { ...createEmptySyncTombstones(), [KEYS.GYMS]: ["a"] };
+    const merged = mergeSyncExtra(a, b);
+    expect(mergeSyncExtra(b, merged)).toEqual(merged);
+    expect(merged[KEYS.GYMS]).toEqual([{ id: "b" }]);
   });
 
   test("propagates deletions with tombstones", () => {
-    const local = emptyData();
-    local[KEYS.WORKOUTS] = [{ id: "deleted", date: "2026-09-01", title: "Old" }];
+    const local = emptyExtra();
+    local[KEYS.GYMS] = [{ id: "deleted" }];
     local[KEYS.SCHEDULE] = { id: "old-schedule", name: "Old" };
-    const incoming = emptyData();
+    const incoming = emptyExtra();
     incoming[KEYS.SYNC_TOMBSTONES] = {
       ...createEmptySyncTombstones(),
-      [KEYS.WORKOUTS]: ["deleted"],
+      [KEYS.GYMS]: ["deleted"],
       [KEYS.SCHEDULE]: ["old-schedule"],
     };
 
-    const merged = mergeSyncData(local, incoming);
-    expect(merged[KEYS.WORKOUTS]).toEqual([]);
+    const merged = mergeSyncExtra(local, incoming);
+    expect(merged[KEYS.GYMS]).toEqual([]);
     expect(merged[KEYS.SCHEDULE]).toBeNull();
     expect(merged[KEYS.SYNC_TOMBSTONES]).toEqual(incoming[KEYS.SYNC_TOMBSTONES]);
   });
 
   test("keeps a schedule unless it was explicitly deleted", () => {
-    const local = emptyData();
+    const local = emptyExtra();
     local[KEYS.SCHEDULE] = { id: "schedule", name: "Local" };
-
-    expect(mergeSyncData(local, emptyData())[KEYS.SCHEDULE]).toEqual(local[KEYS.SCHEDULE]);
+    expect(mergeSyncExtra(local, emptyExtra())[KEYS.SCHEDULE]).toEqual(local[KEYS.SCHEDULE]);
   });
 });

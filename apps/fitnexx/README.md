@@ -65,3 +65,14 @@ import, and they replace all data.
 Encryption needs a native dev build because `react-native-libsodium` is native, so Expo Go and the
 web build do not offer export. iOS also needs the keychain access group `tech.devdaj.shared`
 enabled for the Fitnexx app id in the Apple Developer portal.
+
+## Local sync
+
+Settings > Local Sync pairs two phones on the same Wi-Fi. The device with the data key shows a
+one-time QR code (valid five minutes, one attempt); the scanning device receives only the
+passphrase-wrapped key and asks for the passphrase or recovery key once. After that, paired phones
+sync on launch and on resume over TCP port 47613, exchanging only the change-log operations the
+other lacks, sealed with the data key (`@devdaj/app-data/sync`). Templates, meal templates, gyms
+and schedule travel sealed beside the log and merge by id with tombstones until they move into the
+log. Phones on the old plaintext protocol cannot sync with this version: update both and pair
+again.

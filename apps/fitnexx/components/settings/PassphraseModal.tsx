@@ -31,9 +31,12 @@ export function PassphraseModal({
   busy,
   onSubmit,
   onCancel,
+  intro,
 }: {
   visible: boolean;
   mode: PassphraseMode;
+  /** Replaces the default explanation, for flows other than backups. */
+  intro?: string;
   busy: boolean;
   onSubmit: (value: PassphraseValue) => void;
   onCancel: () => void;
@@ -77,7 +80,7 @@ export function PassphraseModal({
             {TITLES[mode]}
           </Text>
           <Text style={{ color: colors.textSecondary, fontSize: 14, lineHeight: 20 }}>
-            {INTROS[mode]}
+            {intro ?? INTROS[mode]}
           </Text>
           <AppTextInput
             placeholder={isRecovery ? "Recovery key" : "Passphrase"}

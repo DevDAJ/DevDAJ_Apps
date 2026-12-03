@@ -9,7 +9,7 @@ import { FoodAnalysisDrainer } from "../components/food/FoodAnalysisDrainer";
 import { ErrorScreen } from "../components/shared/ErrorScreen";
 import { ToastProvider } from "../components/shared/Toast";
 import { useAppStore } from "../lib/store";
-import { autoSyncIfPaired, getAppToken } from "../lib/sync";
+import { autoSyncIfPaired } from "../lib/sync";
 import { initTelemetry } from "../lib/telemetry";
 import { colors } from "../lib/theme";
 import config from "../tamagui.config";
@@ -25,7 +25,6 @@ export default function RootLayout() {
   useEffect(() => {
     loadAll().then(() => {
       void refreshCurrentGym();
-      void getAppToken().catch(() => undefined);
       void autoSyncIfPaired().catch(() => undefined);
     });
   }, [loadAll, refreshCurrentGym]);

@@ -52,9 +52,8 @@ Shared pieces, built once and reused. Each lands as its own small commits.
 
 Built after Garage (build order step 4), including the hosted transport and
 household keys, so Pantry's encrypted households land before Ledger.
-Today only Fitnexx syncs: a plaintext TCP exchange of whole AsyncStorage
-values between two phones on one network, paired by QR code with a token.
-Pantry syncs plaintext rows through the API. Both move onto this design.
+Fitnexx syncs over LAN with sealed change-log sessions (step 6). Pantry
+still syncs plaintext rows through the API and moves onto this design.
 
 **Decisions (2026-11-28):** the log is written by an app-data write helper
 that records field-level operations (no new dependency); hosted transport and
@@ -100,7 +99,8 @@ across a person's own devices is the paid tier.
    same API on native and web.
 4. Key storage and sharing between sibling apps.
 5. Encrypted export/restore file (done: `@devdaj/app-data/backup`, wired into Fitnexx).
-6. Transport interface and the LAN transport; Fitnexx moves onto it.
+6. Transport interface and the LAN transport; Fitnexx moves onto it (done:
+   `@devdaj/app-data/sync`, Fitnexx over TCP).
 7. Google Drive transport.
 8. Sibling log mirroring on Android.
 9. Log compaction (snapshots so new devices do not replay everything).

@@ -3,19 +3,27 @@ import { type ComponentType, useEffect, useState, useSyncExternalStore } from "r
 import { Alert, Modal, Text, TouchableOpacity, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getKeyManager } from "../../lib/encryption";
+import { backupErrorMessage, keyStatus, setupEncryption } from "../../lib/export";
 import {
-  adoptPairingCode,
-  createNewSyncGroup,
-  getAppToken,
-  getPairingCode,
+  createPairingCode,
+  forgetSyncPeer,
   getSyncPeer,
   getSyncStatus,
+  pairWithCode,
   startSyncServer,
   subscribeSyncStatus,
+  syncErrorMessage,
   syncWithPeer,
 } from "../../lib/sync";
 import type { SyncPeer } from "../../lib/syncProtocol";
 import { colors, spacing } from "../../lib/theme";
+import {
+  PassphraseModal,
+  type PassphraseMode,
+  type PassphraseValue,
+} from "../settings/PassphraseModal";
+import { RecoveryKeyModal } from "../settings/RecoveryKeyModal";
 import { AppButton, ScreenTitle, SectionLabel } from "../shared/ui";
 
 const QRCodeView = QRCode as unknown as ComponentType<{
@@ -24,15 +32,21 @@ const QRCodeView = QRCode as unknown as ComponentType<{
   quietZone: number;
 }>;
 
+type KeyState = "none" | "locked" | "unlocked";
+
 export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const status = useSyncExternalStore(subscribeSyncStatus, getSyncStatus, getSyncStatus);
   const [mode, setMode] = useState<"pair" | "scan">("pair");
-  const [token, setToken] = useState("");
-  const [pairingCode, setPairingCode] = useState("");
+  const [keyState, setKeyState] = useState<KeyState | null>(null);
   const [peer, setPeer] = useState<SyncPeer | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [codeFailed, setCodeFailed] = useState(false);
+  const [passphraseMode, setPassphraseMode] = useState<PassphraseMode | null>(null);
+  const [syncAfterUnlock, setSyncAfterUnlock] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -40,22 +54,13 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
     const load = async () => {
       try {
         await startSyncServer();
-        const [nextToken, nextPeer, nextCode] = await Promise.all([
-          getAppToken(),
-          getSyncPeer(),
-          getPairingCode(),
-        ]);
+        const [nextPeer, nextKeyState] = await Promise.all([getSyncPeer(), keyStatus()]);
         if (!active) return;
-        setToken(nextToken);
         setPeer(nextPeer);
-        setPairingCode(nextCode);
+        setKeyState(nextKeyState);
+        setCodeFailed(false);
       } catch (error) {
-        if (active) {
-          Alert.alert(
-            "Local sync unavailable",
-            error instanceof Error ? error.message : "Could not start sync.",
-          );
-        }
+        if (active) Alert.alert("Local sync unavailable", syncErrorMessage(error));
       }
     };
     void load();
@@ -64,65 +69,81 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
     };
   }, [visible]);
 
+  // A code is single use: offer a fresh one whenever the last was tried or expired.
+  useEffect(() => {
+    if (!visible || keyState !== "unlocked" || status.pairingCode || codeFailed) return;
+    createPairingCode().catch((error: unknown) => {
+      setCodeFailed(true);
+      Alert.alert("Could not show a sync code", syncErrorMessage(error));
+    });
+  }, [visible, keyState, status.pairingCode, codeFailed]);
+
+  const syncNow = async () => {
+    try {
+      await syncWithPeer();
+      setPeer(await getSyncPeer());
+    } catch (error) {
+      Alert.alert("Sync failed", syncErrorMessage(error));
+    }
+  };
+
   const scanCode = async (data: string) => {
     if (scanning) return;
     setScanning(true);
-    let nextPeer: SyncPeer;
     try {
-      nextPeer = await adoptPairingCode(data);
-      setPeer(nextPeer);
-      setToken(await getAppToken());
-      setPairingCode(await getPairingCode());
+      const result = await pairWithCode(data);
+      setPeer(await getSyncPeer());
+      setKeyState(await keyStatus());
       setMode("pair");
+      if (result === "needs_unlock") {
+        setSyncAfterUnlock(true);
+        setPassphraseMode("restore");
+      }
     } catch (error) {
-      Alert.alert(
-        "Pairing failed",
-        error instanceof Error ? error.message : "Could not pair these apps.",
-      );
-      setScanning(false);
-      return;
-    }
-    try {
-      await syncWithPeer(nextPeer);
-    } catch (error) {
-      Alert.alert(
-        "Paired, but sync failed",
-        error instanceof Error ? error.message : "Could not reach the other app.",
-      );
+      Alert.alert("Pairing failed", syncErrorMessage(error));
     } finally {
       setScanning(false);
     }
   };
 
-  const syncNow = async () => {
+  const submitPassphrase = async (value: PassphraseValue) => {
+    if (!passphraseMode) return;
+    setBusy(true);
     try {
-      await syncWithPeer(peer);
+      if (passphraseMode === "create" && value.passphrase) {
+        setRecoveryKey(await setupEncryption(value.passphrase));
+      } else {
+        const keys = await getKeyManager();
+        if (value.recoveryKey !== undefined) await keys.unlockWithRecoveryKey(value.recoveryKey);
+        else await keys.unlockWithPassphrase(value.passphrase ?? "");
+      }
+      setPassphraseMode(null);
+      setKeyState("unlocked");
+      setCodeFailed(false);
     } catch (error) {
-      Alert.alert(
-        "Sync failed",
-        error instanceof Error ? error.message : "Could not reach the other app.",
-      );
+      Alert.alert("Could not unlock", backupErrorMessage(error));
+      return;
+    } finally {
+      setBusy(false);
+    }
+    if (syncAfterUnlock) {
+      setSyncAfterUnlock(false);
+      await syncNow();
     }
   };
 
-  const confirmNewGroup = () => {
-    Alert.alert(
-      "Create a new sync group?",
-      "Apps using the current token will stop syncing with this app.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Create",
-          style: "destructive",
-          onPress: async () => {
-            const nextToken = await createNewSyncGroup();
-            setToken(nextToken);
-            setPeer(null);
-            setPairingCode(await getPairingCode());
-          },
+  const confirmForget = () => {
+    Alert.alert("Forget the paired device?", "This app stops syncing until you pair again.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Forget",
+        style: "destructive",
+        onPress: async () => {
+          await forgetSyncPeer();
+          setPeer(null);
         },
-      ],
-    );
+      },
+    ]);
   };
 
   return (
@@ -198,40 +219,54 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
             }}
           >
             <Text style={{ color: colors.textSecondary, textAlign: "center" }}>
-              Apps on the same network sync only when their app tokens match.
+              Both devices need the same Wi-Fi and your backup passphrase. Everything sent between
+              them is encrypted.
             </Text>
 
-            {pairingCode ? (
-              <View
-                style={{
-                  backgroundColor: colors.text,
-                  padding: 14,
-                  borderRadius: 16,
-                }}
-              >
-                <QRCodeView value={pairingCode} size={220} quietZone={4} />
-              </View>
+            {keyState === "unlocked" ? (
+              status.pairingCode ? (
+                <View
+                  style={{
+                    backgroundColor: colors.text,
+                    padding: 14,
+                    borderRadius: 16,
+                  }}
+                >
+                  <QRCodeView value={status.pairingCode} size={220} quietZone={4} />
+                </View>
+              ) : (
+                <View
+                  style={{
+                    width: 248,
+                    height: 248,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: colors.surface,
+                    borderRadius: 16,
+                  }}
+                >
+                  <Text style={{ color: colors.textMuted }}>Waiting for Wi-Fi...</Text>
+                </View>
+              )
             ) : (
-              <View
-                style={{
-                  width: 248,
-                  height: 248,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: colors.surface,
-                  borderRadius: 16,
-                }}
-              >
-                <Text style={{ color: colors.textMuted }}>Waiting for Wi-Fi...</Text>
+              <View style={{ alignItems: "center", gap: 8 }}>
+                <SectionLabel>
+                  {keyState === "none" ? "Set a passphrase to pair" : "Unlock to show a code"}
+                </SectionLabel>
+                <Text style={{ color: colors.textSecondary, textAlign: "center" }}>
+                  {keyState === "none"
+                    ? "Or scan the code on a device that already has one."
+                    : "Enter your passphrase to show a sync code on this device."}
+                </Text>
+                {keyState && (
+                  <AppButton
+                    onPress={() => setPassphraseMode(keyState === "none" ? "create" : "unlock")}
+                  >
+                    {keyState === "none" ? "Set passphrase" : "Unlock"}
+                  </AppButton>
+                )}
               </View>
             )}
-
-            <View style={{ alignItems: "center", gap: 4 }}>
-              <SectionLabel>App token</SectionLabel>
-              <Text selectable style={{ color: colors.text, fontSize: 14, fontWeight: "700" }}>
-                {token ? `${token.slice(0, 8)}...${token.slice(-4)}` : "Loading"}
-              </Text>
-            </View>
 
             <Text
               style={{
@@ -273,12 +308,34 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
               <Text style={{ color: colors.text, fontWeight: "700" }}>Sync now</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={confirmNewGroup}>
-              <Text style={{ color: colors.danger, fontSize: 13 }}>Create a new app token</Text>
-            </TouchableOpacity>
+            {peer && (
+              <TouchableOpacity onPress={confirmForget}>
+                <Text style={{ color: colors.danger, fontSize: 13 }}>Forget paired device</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
       </View>
+      <PassphraseModal
+        visible={passphraseMode !== null}
+        mode={passphraseMode ?? "unlock"}
+        busy={busy}
+        intro={
+          passphraseMode === "restore"
+            ? "Paired. Enter the passphrase you use on the other device, or its recovery key."
+            : undefined
+        }
+        onSubmit={(value) => void submitPassphrase(value)}
+        onCancel={() => {
+          setPassphraseMode(null);
+          setSyncAfterUnlock(false);
+        }}
+      />
+      <RecoveryKeyModal
+        visible={recoveryKey !== null}
+        recoveryKey={recoveryKey ?? ""}
+        onClose={() => setRecoveryKey(null)}
+      />
     </Modal>
   );
 }

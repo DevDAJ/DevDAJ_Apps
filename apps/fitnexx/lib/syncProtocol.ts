@@ -1,17 +1,14 @@
 import { KEYS } from "./backupSchema";
 
-export const SYNC_PORT = 47612;
-export const SYNC_KEYS = [
-  KEYS.WORKOUTS,
+// Version 2 is encrypted and incompatible with the old plaintext protocol, so it uses a new port.
+export const SYNC_PORT = 47613;
+
+/** Settings synced beside the change log, merged by id with tombstones. */
+export const EXTRA_SYNC_KEYS = [
   KEYS.TEMPLATES,
-  KEYS.WEIGHT_UNIT,
   KEYS.SCHEDULE,
-  KEYS.MEALS,
   KEYS.MEAL_TEMPLATES,
-  KEYS.BODY_METRICS,
   KEYS.GYMS,
-  KEYS.DAILY_CALORIE_GOAL,
-  KEYS.WATER,
   KEYS.SYNC_TOMBSTONES,
 ] as const;
 
@@ -24,27 +21,32 @@ export const TOMBSTONE_KEYS = [
   KEYS.GYMS,
 ] as const;
 
-export type SyncKey = (typeof SYNC_KEYS)[number];
-export type SyncData = Record<SyncKey, unknown>;
+export type ExtraSyncKey = (typeof EXTRA_SYNC_KEYS)[number];
+export type ExtraSyncData = Record<ExtraSyncKey, unknown>;
 export type TombstoneKey = (typeof TOMBSTONE_KEYS)[number];
 export type SyncTombstones = Record<TombstoneKey, string[]>;
 
+/** A paired device: its writer device id and where it listens. */
 export interface SyncPeer {
+  device: string;
   host: string;
   port: number;
 }
 
-export interface PairingCode extends SyncPeer {
-  token: string;
+export interface PairingCode {
+  host: string;
+  port: number;
+  secret: string;
 }
 
-const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SECRET_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const DEVICE_PATTERN = /^[A-Za-z0-9_]{1,64}$/;
 
-export function buildPairingCode({ token, host, port }: PairingCode): string {
-  if (!isValidToken(token) || !isValidHost(host) || !isValidPort(port)) {
+export function buildPairingCode({ host, port, secret }: PairingCode): string {
+  if (!isValidHost(host) || !isValidPort(port) || !SECRET_PATTERN.test(secret)) {
     throw new Error("Invalid pairing details.");
   }
-  return `fitnexx://sync?token=${encodeURIComponent(token)}&host=${encodeURIComponent(host)}&port=${port}`;
+  return `fitnexx://sync?v=2&host=${encodeURIComponent(host)}&port=${port}&secret=${secret}`;
 }
 
 export function parsePairingCode(raw: string): PairingCode {
@@ -54,91 +56,68 @@ export function parsePairingCode(raw: string): PairingCode {
   } catch {
     throw new Error("This is not a Fitnexx sync code.");
   }
-  const token = url.searchParams.get("token") ?? "";
+  if (url.protocol !== "fitnexx:" || url.hostname !== "sync") {
+    throw new Error("This is not a Fitnexx sync code.");
+  }
+  if (url.searchParams.get("v") !== "2") {
+    throw new Error("This sync code is from an older Fitnexx. Update both apps and pair again.");
+  }
   const host = url.searchParams.get("host") ?? "";
   const port = Number(url.searchParams.get("port"));
-  if (
-    url.protocol !== "fitnexx:" ||
-    url.hostname !== "sync" ||
-    !isValidToken(token) ||
-    !isValidHost(host) ||
-    !isValidPort(port)
-  ) {
+  const secret = url.searchParams.get("secret") ?? "";
+  if (!isValidHost(host) || !isValidPort(port) || !SECRET_PATTERN.test(secret)) {
     throw new Error("This is not a valid Fitnexx sync code.");
   }
-  return { token, host, port };
+  return { host, port, secret };
 }
 
-export function isValidToken(token: string): boolean {
-  return TOKEN_PATTERN.test(token);
+/** Reads a stored peer; anything else, including old version 1 pairings, is null. */
+export function parseSyncPeer(value: unknown): SyncPeer | null {
+  if (!isRecord(value) || value.v !== 2) return null;
+  const { device, host, port } = value;
+  if (typeof device !== "string" || !DEVICE_PATTERN.test(device)) return null;
+  if (typeof host !== "string" || !isValidHost(host)) return null;
+  if (typeof port !== "number" || !isValidPort(port)) return null;
+  return { device, host, port };
 }
 
-export function parseSyncData(value: unknown): SyncData {
+export function parseSyncExtra(value: unknown): ExtraSyncData {
   if (!isRecord(value)) throw new Error("Invalid sync data.");
-  const checks: Record<SyncKey, (item: unknown) => boolean> = {
-    [KEYS.WORKOUTS]: (item) => isKeyedArray(item, "id"),
+  const checks: Record<ExtraSyncKey, (item: unknown) => boolean> = {
     [KEYS.TEMPLATES]: (item) => isKeyedArray(item, "id"),
-    [KEYS.WEIGHT_UNIT]: (item) => item === "kg" || item === "lbs",
     [KEYS.SCHEDULE]: (item) => item === null || (isRecord(item) && typeof item.id === "string"),
-    [KEYS.MEALS]: (item) => isKeyedArray(item, "id"),
     [KEYS.MEAL_TEMPLATES]: (item) => isKeyedArray(item, "id"),
-    [KEYS.BODY_METRICS]: (item) => isKeyedArray(item, "date"),
     [KEYS.GYMS]: (item) => isKeyedArray(item, "id"),
-    [KEYS.DAILY_CALORIE_GOAL]: (item) =>
-      item === null || (typeof item === "number" && Number.isFinite(item)),
-    [KEYS.WATER]: (item) =>
-      isRecord(item) &&
-      Object.values(item).every((amount) => typeof amount === "number" && Number.isFinite(amount)),
     [KEYS.SYNC_TOMBSTONES]: isSyncTombstones,
   };
-
-  for (const key of SYNC_KEYS) {
+  for (const key of EXTRA_SYNC_KEYS) {
     if (!checks[key](value[key])) throw new Error(`Invalid sync field: ${key}`);
   }
-  return value as SyncData;
+  return value as ExtraSyncData;
 }
 
-export function mergeSyncData(local: SyncData, incoming: SyncData): SyncData {
+/** Unions both sides by id, lets incoming win conflicts and drops tombstoned items. */
+export function mergeSyncExtra(local: ExtraSyncData, incoming: ExtraSyncData): ExtraSyncData {
   const tombstones = mergeTombstones(local[KEYS.SYNC_TOMBSTONES], incoming[KEYS.SYNC_TOMBSTONES]);
   const schedule = (incoming[KEYS.SCHEDULE] ?? local[KEYS.SCHEDULE]) as Record<
     string,
     unknown
   > | null;
   return {
-    [KEYS.WORKOUTS]: removeDeleted(
-      mergeBy(local[KEYS.WORKOUTS], incoming[KEYS.WORKOUTS], "id", true),
-      tombstones[KEYS.WORKOUTS],
-    ),
     [KEYS.TEMPLATES]: removeDeleted(
       mergeBy(local[KEYS.TEMPLATES], incoming[KEYS.TEMPLATES], "id"),
       tombstones[KEYS.TEMPLATES],
     ),
-    [KEYS.WEIGHT_UNIT]: incoming[KEYS.WEIGHT_UNIT],
     [KEYS.SCHEDULE]:
       schedule && tombstones[KEYS.SCHEDULE].includes(schedule.id as string) ? null : schedule,
-    [KEYS.MEALS]: removeDeleted(
-      mergeBy(local[KEYS.MEALS], incoming[KEYS.MEALS], "id", true, "imageUri"),
-      tombstones[KEYS.MEALS],
-    ),
     [KEYS.MEAL_TEMPLATES]: removeDeleted(
       mergeBy(local[KEYS.MEAL_TEMPLATES], incoming[KEYS.MEAL_TEMPLATES], "id"),
       tombstones[KEYS.MEAL_TEMPLATES],
-    ),
-    [KEYS.BODY_METRICS]: mergeBy(
-      local[KEYS.BODY_METRICS],
-      incoming[KEYS.BODY_METRICS],
-      "date",
-      true,
     ),
     [KEYS.GYMS]: removeDeleted(
       mergeBy(local[KEYS.GYMS], incoming[KEYS.GYMS], "id"),
       tombstones[KEYS.GYMS],
     ),
-    [KEYS.DAILY_CALORIE_GOAL]: incoming[KEYS.DAILY_CALORIE_GOAL],
-    [KEYS.WATER]: {
-      ...(local[KEYS.WATER] as Record<string, number>),
-      ...(incoming[KEYS.WATER] as Record<string, number>),
-    },
     [KEYS.SYNC_TOMBSTONES]: tombstones,
   };
 }
@@ -159,43 +138,11 @@ export function parseSyncTombstones(value: unknown): SyncTombstones {
   return value;
 }
 
-export function stripDeviceLocalData(data: SyncData): SyncData {
-  return {
-    ...data,
-    [KEYS.MEALS]: (data[KEYS.MEALS] as Record<string, unknown>[]).map(
-      ({ imageUri: _imageUri, ...meal }) => meal,
-    ),
-  };
-}
-
-function mergeBy(
-  local: unknown,
-  incoming: unknown,
-  key: "id" | "date",
-  sortByDate = false,
-  preserveLocalField?: string,
-): Record<string, unknown>[] {
+function mergeBy(local: unknown, incoming: unknown, key: "id"): Record<string, unknown>[] {
   const merged = new Map<string, Record<string, unknown>>();
-  for (const item of local as Record<string, unknown>[]) {
-    merged.set(item[key] as string, item);
-  }
-  for (const item of incoming as Record<string, unknown>[]) {
-    const existing = merged.get(item[key] as string);
-    const next = { ...item };
-    if (preserveLocalField) {
-      delete next[preserveLocalField];
-      if (existing?.[preserveLocalField] != null) {
-        next[preserveLocalField] = existing[preserveLocalField];
-      }
-    }
-    merged.set(item[key] as string, next);
-  }
-  const result = Array.from(merged.values());
-  return sortByDate
-    ? result.sort(
-        (a, b) => new Date(b.date as string).getTime() - new Date(a.date as string).getTime(),
-      )
-    : result;
+  for (const item of local as Record<string, unknown>[]) merged.set(item[key] as string, item);
+  for (const item of incoming as Record<string, unknown>[]) merged.set(item[key] as string, item);
+  return Array.from(merged.values());
 }
 
 function mergeTombstones(local: unknown, incoming: unknown): SyncTombstones {
@@ -225,7 +172,7 @@ function isSyncTombstones(value: unknown): value is SyncTombstones {
   );
 }
 
-function isKeyedArray(value: unknown, key: "id" | "date"): boolean {
+function isKeyedArray(value: unknown, key: "id"): boolean {
   return (
     Array.isArray(value) && value.every((item) => isRecord(item) && typeof item[key] === "string")
   );

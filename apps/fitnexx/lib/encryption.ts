@@ -64,3 +64,17 @@ export async function getBackupCrypto(): Promise<{
     openBatch: (dataKey, sealed, context) => crypto.openBatch(dataKey, sealed, context),
   };
 }
+
+/** The random source and sealing functions used by LAN sync sessions. */
+export async function getSyncCrypto(): Promise<{
+  generateDataKey: CryptoClient["generateDataKey"];
+  sealBatch: CryptoClient["sealBatch"];
+  openBatch: CryptoClient["openBatch"];
+}> {
+  const crypto = await getCrypto();
+  return {
+    generateDataKey: () => crypto.generateDataKey(),
+    sealBatch: (dataKey, plaintext, context) => crypto.sealBatch(dataKey, plaintext, context),
+    openBatch: (dataKey, sealed, context) => crypto.openBatch(dataKey, sealed, context),
+  };
+}

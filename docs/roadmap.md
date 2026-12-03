@@ -99,7 +99,7 @@ across a person's own devices is the paid tier.
 3. Crypto package: data key, Argon2id wrapping, recovery key, batch sealing;
    same API on native and web.
 4. Key storage and sharing between sibling apps.
-5. Encrypted export/restore file (done: `@devdaj/app-data/backup`; Fitnexx wiring pending).
+5. Encrypted export/restore file (done: `@devdaj/app-data/backup`, wired into Fitnexx).
 6. Transport interface and the LAN transport; Fitnexx moves onto it.
 7. Google Drive transport.
 8. Sibling log mirroring on Android.

@@ -147,13 +147,14 @@ async function errorCode(run: Promise<unknown>): Promise<string | undefined> {
   }
 }
 
-async function backupOf(device: Device, batchSize?: number): Promise<string> {
+async function backupOf(device: Device, batchSize?: number, extra?: unknown): Promise<string> {
   return createBackup({
     app: APP,
     writer: device.writer,
     keys: device.keys,
     crypto: backupCrypto,
     batchSize,
+    extra,
   });
 }
 
@@ -400,5 +401,112 @@ describe("createBackup and restoreBackup", () => {
       }),
     ).toEqual({ imported: 5 });
     expect(await rows(b.db, "items")).toHaveLength(5);
+  });
+
+  test("seals and restores extra settings", async () => {
+    const { open } = registry();
+    const a = await open("a");
+    await a.keys.setup(PASSPHRASE);
+    await a.writer.write("items", [{ kind: "set", row: "i1", fields: { name: "one" } }]);
+    const extra = { templates: "[]", schedule: "null" };
+    const text = await backupOf(a, undefined, extra);
+
+    const file = JSON.parse(text) as BackupFile;
+    expect(typeof file.extra).toBe("string");
+    expect(file.extra?.length).toBeGreaterThan(0);
+
+    const b = await open("b");
+    expect(
+      await restoreBackup({
+        app: APP,
+        text,
+        writer: b.writer,
+        keys: b.keys,
+        crypto: backupCrypto,
+        unlock: { passphrase: PASSPHRASE },
+      }),
+    ).toEqual({ imported: 1, extra });
+    expect(await rows(b.db, "items")).toEqual([{ id: "i1", name: "one", qty: null }]);
+  });
+
+  test("a backup without extra has no extra field and restores without it", async () => {
+    const { open } = registry();
+    const a = await open("a");
+    await a.keys.setup(PASSPHRASE);
+    await a.writer.write("items", [{ kind: "set", row: "i1", fields: { name: "one" } }]);
+    const text = await backupOf(a);
+    expect("extra" in (JSON.parse(text) as BackupFile)).toBe(false);
+
+    const b = await open("b");
+    const result = await restoreBackup({
+      app: APP,
+      text,
+      writer: b.writer,
+      keys: b.keys,
+      crypto: backupCrypto,
+      unlock: { passphrase: PASSPHRASE },
+    });
+    expect(result.imported).toBe(1);
+    expect(result.extra).toBeUndefined();
+  });
+
+  test("a tampered extra string reports wrong_key before importing", async () => {
+    const { open } = registry();
+    const a = await open("a");
+    await a.keys.setup(PASSPHRASE);
+    await a.writer.write("items", [{ kind: "set", row: "i1", fields: { name: "one" } }]);
+    const text = await backupOf(a, undefined, { templates: "[]" });
+
+    const file = JSON.parse(text) as BackupFile;
+    const sealed = file.extra as string;
+    file.extra = `${sealed[0] === "A" ? "B" : "A"}${sealed.slice(1)}`;
+
+    const b = await open("b");
+    expect(
+      await errorCode(
+        restoreBackup({
+          app: APP,
+          text: JSON.stringify(file),
+          writer: b.writer,
+          keys: b.keys,
+          crypto: backupCrypto,
+          unlock: { passphrase: PASSPHRASE },
+        }),
+      ),
+    ).toBe("wrong_key");
+    expect(await rows(b.db, "items")).toEqual([]);
+  });
+
+  test("moving extra into batches, or a batch into extra, reports wrong_key", async () => {
+    const { open } = registry();
+    const a = await open("a");
+    await a.keys.setup(PASSPHRASE);
+    await a.writer.write("items", [{ kind: "set", row: "i1", fields: { name: "one" } }]);
+    const text = await backupOf(a, undefined, { templates: "[]" });
+    const file = JSON.parse(text) as BackupFile;
+    const sealedExtra = file.extra as string;
+    const firstBatch = file.batches[0];
+    const movedExtra = { ...file, batches: [...file.batches, sealedExtra] };
+    const movedBatch = { ...file, extra: firstBatch };
+
+    for (const [index, body] of [
+      [0, movedExtra],
+      [1, movedBatch],
+    ] as const) {
+      const b = await open(`b${index}`);
+      expect(
+        await errorCode(
+          restoreBackup({
+            app: APP,
+            text: JSON.stringify(body),
+            writer: b.writer,
+            keys: b.keys,
+            crypto: backupCrypto,
+            unlock: { passphrase: PASSPHRASE },
+          }),
+        ),
+      ).toBe("wrong_key");
+      expect(await rows(b.db, "items")).toEqual([]);
+    }
   });
 });

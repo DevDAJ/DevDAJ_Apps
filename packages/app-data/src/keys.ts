@@ -2,7 +2,7 @@ import { decodeBase64Url, encodeBase64Url, isBase64Url } from "./base64";
 import type { SqlValue } from "./shared";
 import type { WriterDb } from "./writer";
 
-/** Where this app keeps the raw key (expo-secure-store with keychainAccessGroup on iOS). */
+/** Where this app keeps the raw key (expo-secure-store with accessGroup on iOS). */
 export interface SecretStore {
   get(name: string): Promise<string | null>;
   set(name: string, value: string): Promise<void>;

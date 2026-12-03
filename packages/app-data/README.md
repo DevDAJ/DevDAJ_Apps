@@ -134,7 +134,7 @@ import sodium from "react-native-libsodium";
 
 await sodium.ready;
 const options: SecureStore.SecureStoreOptions = {
-  keychainAccessGroup: appData.keychainGroup ?? undefined,
+  accessGroup: appData.keychainGroup ?? undefined,
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
 };
 const keys = createKeyManager({
@@ -184,6 +184,9 @@ added to the log, and every keyed table is rebuilt from the full log. A fresh de
 wrapped keys from the file and needs the passphrase or recovery key once. Failures are
 `BackupError` with code `invalid_file`, `wrong_app`, `locked` or `wrong_key`. `crypto` is
 `{ sealBatch, openBatch }`, normally from `createCrypto(sodium)`.
+
+`createBackup({ ..., extra })` seals app settings that live outside the change log, and restore
+returns them as `extra` for the app to validate and apply.
 
 ## Development
 

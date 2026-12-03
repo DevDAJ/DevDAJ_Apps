@@ -17,6 +17,7 @@ export interface BackupFile {
   createdAt: string; // ISO
   keys: { passphrase: WrappedKey; recovery: WrappedKey };
   batches: string[]; // base64url sealed batches, each a JSON array of operations
+  extra?: string; // base64url sealed app settings, outside the change log
 }
 
 /** How to get the data key when this device cannot already use it. */
@@ -43,6 +44,10 @@ function invalidFile(): BackupError {
 
 function contextOf(app: string, createdAt: string, index: number, total: number): string {
   return `${BATCH_CONTEXT}:${app}:${createdAt}:${index}/${total}`;
+}
+
+function extraContextOf(app: string, createdAt: string): string {
+  return `${BATCH_CONTEXT}:${app}:${createdAt}:extra`;
 }
 
 function parseBackupFile(text: string): BackupFile {
@@ -81,7 +86,14 @@ function parseBackupFile(text: string): BackupFile {
     batches.push(batch);
   }
 
-  return {
+  let extra: string | undefined;
+  if (raw.extra !== undefined) {
+    if (typeof raw.extra !== "string" || raw.extra.length === 0) throw invalidFile();
+    if (decodeBase64Url(raw.extra) === null) throw invalidFile();
+    extra = raw.extra;
+  }
+
+  const file: BackupFile = {
     format: FORMAT,
     v: 1,
     app: raw.app,
@@ -89,6 +101,8 @@ function parseBackupFile(text: string): BackupFile {
     keys: { passphrase, recovery },
     batches,
   };
+  if (extra !== undefined) file.extra = extra;
+  return file;
 }
 
 /** Seals every logged operation into one encrypted backup file. */
@@ -98,6 +112,7 @@ export async function createBackup(options: {
   keys: KeyManager;
   crypto: BackupCrypto;
   batchSize?: number; // default 500
+  extra?: unknown; // app settings sealed outside the change log
   now?: () => Date;
 }): Promise<string> {
   const { app, writer, keys, crypto } = options;
@@ -135,6 +150,12 @@ export async function createBackup(options: {
     keys: wrapped,
     batches,
   };
+  if (options.extra !== undefined) {
+    const plaintext = encoder.encode(JSON.stringify(options.extra));
+    file.extra = encodeBase64Url(
+      crypto.sealBatch(dataKey, plaintext, extraContextOf(app, createdAt)),
+    );
+  }
   return JSON.stringify(file);
 }
 
@@ -146,7 +167,7 @@ export async function restoreBackup(options: {
   keys: KeyManager;
   crypto: BackupCrypto;
   unlock?: BackupUnlock; // needed unless the key is already unlocked on this device
-}): Promise<{ imported: number }> {
+}): Promise<{ imported: number; extra?: unknown }> {
   const { app, text, writer, keys, crypto } = options;
   const file = parseBackupFile(text);
   if (file.app !== app) {
@@ -197,6 +218,26 @@ export async function restoreBackup(options: {
     allOps.push(...ops);
   }
 
+  let extra: unknown;
+  if (file.extra !== undefined) {
+    const sealedExtra = decodeBase64Url(file.extra);
+    if (!sealedExtra) throw invalidFile();
+    let plaintext: Uint8Array;
+    try {
+      plaintext = crypto.openBatch(dataKey, sealedExtra, extraContextOf(file.app, file.createdAt));
+    } catch {
+      throw new BackupError(
+        "wrong_key",
+        "This backup cannot be opened with this device's key, or the file is damaged",
+      );
+    }
+    try {
+      extra = JSON.parse(decoder.decode(plaintext));
+    } catch {
+      throw invalidFile();
+    }
+  }
+
   const imported = await writer.importOps(allOps);
-  return { imported };
+  return extra === undefined ? { imported } : { imported, extra };
 }

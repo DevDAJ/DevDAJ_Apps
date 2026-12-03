@@ -271,6 +271,49 @@ describe("sharing between apps", () => {
   });
 });
 
+describe("export and import of wrapped keys", () => {
+  test("round trips into a fresh manager and unlocks with the same key", async () => {
+    const { add } = fixture();
+    const first = add("a");
+    await first.manager.setup(PASSPHRASE);
+    const key = await first.manager.getDataKey();
+    const exported = await first.manager.exportWrappedKeys();
+    if (!exported) throw new Error("missing wrapped keys");
+
+    const second = add("b");
+    expect(await second.manager.status()).toBe("none");
+    await second.manager.importWrappedKeys(exported);
+    expect(await second.manager.status()).toBe("locked");
+    expect(await second.manager.getDataKey()).toBeNull();
+
+    await second.manager.unlockWithPassphrase(PASSPHRASE);
+    expect(await second.manager.getDataKey()).toEqual(key);
+  });
+
+  test("export is null when encryption is not set up", async () => {
+    const app = fixture().add("a");
+    expect(await app.manager.exportWrappedKeys()).toBeNull();
+  });
+
+  test("import is refused when this app or a sibling is already set up", async () => {
+    const { add } = fixture();
+    const first = add("a");
+    await first.manager.setup(PASSPHRASE);
+    const exported = await first.manager.exportWrappedKeys();
+    if (!exported) throw new Error("missing wrapped keys");
+
+    await expect(first.manager.importWrappedKeys(exported)).rejects.toThrow(
+      "Encryption is already set up",
+    );
+
+    const second = add("b", ["a"]);
+    expect(await second.manager.status()).toBe("locked");
+    await expect(second.manager.importWrappedKeys(exported)).rejects.toThrow(
+      "Encryption is already set up",
+    );
+  });
+});
+
 describe("changePassphrase", () => {
   test("rewraps the same key and leaves the recovery blob intact", async () => {
     const { add } = fixture();

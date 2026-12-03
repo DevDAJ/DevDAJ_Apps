@@ -104,7 +104,9 @@ Use `transaction(async (tx) => { ... })` for one user action spanning several
 tables: `tx.write`, `tx.purge`, `tx.getFirst` and `tx.getAll` share the open
 transaction on the same connection, so all writes commit or roll back together.
 A `tx` handle used after its task finishes throws. Each table needs a single
-primary-key column. Remote operations are not applied yet (sync step 6).
+primary-key column. `importOps(ops)` adds operations received from another
+device or a backup to the log, rebuilds every keyed table from the full log and
+returns how many were new.
 
 ## Data key (`@devdaj/app-data/keys`)
 
@@ -154,6 +156,34 @@ portal, like the app group, or siblings will not see the key.
 
 `setup(passphrase)` returns a recovery key to show once for printing. Never store it. Use
 `unlockWithPassphrase`, `unlockWithRecoveryKey` and `changePassphrase` for the rest.
+
+## Encrypted backup (`@devdaj/app-data/backup`)
+
+`createBackup` writes one JSON file with the wrapped passphrase and recovery keys plus every
+logged operation sealed with the data key. The file has no plaintext rows. Each batch is sealed
+with its own context (app, creation time, batch index and count), so a dropped or reordered batch
+cannot be opened.
+
+```ts
+import { createBackup, restoreBackup } from "@devdaj/app-data/backup";
+
+const text = await createBackup({ app, writer, keys, crypto });
+// Later, on this or another device:
+const { imported } = await restoreBackup({
+  app,
+  text,
+  writer,
+  keys,
+  crypto,
+  unlock: { passphrase: "..." }, // omit when the key is already unlocked
+});
+```
+
+Restore merges rather than replaces: existing local operations stay, imported operations are
+added to the log, and every keyed table is rebuilt from the full log. A fresh device imports the
+wrapped keys from the file and needs the passphrase or recovery key once. Failures are
+`BackupError` with code `invalid_file`, `wrong_app`, `locked` or `wrong_key`. `crypto` is
+`{ sealBatch, openBatch }`, normally from `createCrypto(sodium)`.
 
 ## Development
 

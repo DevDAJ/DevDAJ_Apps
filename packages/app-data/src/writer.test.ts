@@ -426,6 +426,122 @@ describe("opsSince", () => {
   });
 });
 
+describe("importOps", () => {
+  function twoWriters() {
+    const a = setup();
+    const b = setup();
+    return {
+      a,
+      b,
+      wa: writer(a.db, { newDeviceId: () => "dev_a" }),
+      wb: writer(b.db, { newDeviceId: () => "dev_b" }),
+    };
+  }
+
+  async function opsOf(w: Awaited<ReturnType<typeof writer>>, afterSeq = 0): Promise<Operation[]> {
+    return (await w.opsSince(afterSeq)).map(({ op }) => op);
+  }
+
+  test("imports another device's operations and returns how many were new", async () => {
+    const { a, b, wa, wb } = twoWriters();
+    const asyncWa = await wa;
+    const asyncWb = await wb;
+    await asyncWa.write("items", [{ kind: "set", row: "a", fields: { name: "A", qty: 1 } }]);
+    await asyncWa.write("others", [{ kind: "set", row: "o", fields: { name: "O" } }]);
+
+    const ops = await opsOf(asyncWa);
+    expect(await asyncWb.importOps(ops)).toBe(2);
+    expect(await rows(b.db, "items")).toEqual([{ id: "a", name: "A", qty: 1 }]);
+    expect(await rows(b.db, "others")).toEqual([{ id: "o", name: "O" }]);
+    expect(await rows(a.db, "items")).toEqual([{ id: "a", name: "A", qty: 1 }]);
+
+    expect(await asyncWb.importOps(ops)).toBe(0);
+    expect(await rows(b.db, "items")).toEqual([{ id: "a", name: "A", qty: 1 }]);
+  });
+
+  test("concurrent edits to the same field converge after exchanging both ways", async () => {
+    const { a, b, wa, wb } = twoWriters();
+    const asyncWa = await wa;
+    const asyncWb = await wb;
+    await asyncWa.write("items", [{ kind: "set", row: "x", fields: { name: "from_a" } }]);
+    await asyncWb.write("items", [{ kind: "set", row: "x", fields: { name: "from_b" } }]);
+
+    const aOps = await opsOf(asyncWa);
+    const bOps = await opsOf(asyncWb);
+    await asyncWa.importOps(bOps);
+    await asyncWb.importOps(aOps);
+
+    const expected = [{ id: "x", name: "from_b", qty: null }];
+    expect(await rows(a.db, "items")).toEqual(expected);
+    expect(await rows(b.db, "items")).toEqual(expected);
+  });
+
+  test("a remote delete and purge remove rows", async () => {
+    const { b, wa, wb } = twoWriters();
+    const asyncWa = await wa;
+    const asyncWb = await wb;
+    await asyncWa.write("items", [{ kind: "set", row: "a", fields: { name: "A" } }]);
+    await asyncWb.importOps(await opsOf(asyncWa));
+    expect(await rows(b.db, "items")).toEqual([{ id: "a", name: "A", qty: null }]);
+
+    await asyncWa.write("items", [{ kind: "delete", row: "a" }]);
+    await asyncWb.importOps(await opsOf(asyncWa, 1));
+    expect(await rows(b.db, "items")).toEqual([]);
+
+    await asyncWa.write("items", [{ kind: "set", row: "b", fields: { name: "B" } }]);
+    await asyncWa.write("others", [{ kind: "set", row: "o", fields: { name: "O" } }]);
+    await asyncWb.importOps(await opsOf(asyncWa, 2));
+    expect(await rows(b.db, "items")).toEqual([{ id: "b", name: "B", qty: null }]);
+    expect(await rows(b.db, "others")).toEqual([{ id: "o", name: "O" }]);
+
+    const purge = await asyncWa.purge();
+    expect(await asyncWb.importOps([purge])).toBe(1);
+    expect(await rows(b.db, "items")).toEqual([]);
+    expect(await rows(b.db, "others")).toEqual([]);
+  });
+
+  test("a local write after import sorts after every imported operation", async () => {
+    const a = setup();
+    const b = setup();
+    const asyncWa = await writer(a.db, { newDeviceId: () => "dev_a", now: () => 5000 });
+    const asyncWb = await writer(b.db, { newDeviceId: () => "dev_b", now: () => 1000 });
+    await asyncWa.write("items", [{ kind: "set", row: "a", fields: { name: "A" } }]);
+    await asyncWa.write("others", [{ kind: "set", row: "o", fields: { name: "O" } }]);
+    const imported = await opsOf(asyncWa);
+
+    expect(await asyncWb.importOps(imported)).toBe(2);
+    await asyncWb.write("items", [{ kind: "set", row: "local", fields: { name: "L" } }]);
+    const logged = await asyncWb.opsSince(0);
+    const local = logged[logged.length - 1].op;
+    for (const op of imported) expect(local.hlc > op.hlc).toBe(true);
+  });
+
+  test("invalid operations leave the log and tables unchanged", async () => {
+    const { a, b, wa, wb } = twoWriters();
+    const asyncWa = await wa;
+    const asyncWb = await wb;
+    await asyncWa.write("items", [{ kind: "set", row: "a", fields: { name: "A" } }]);
+    const valid = (await opsOf(asyncWa))[0];
+
+    await asyncWb.write("items", [{ kind: "set", row: "local", fields: { name: "L" } }]);
+    const beforeRows = await rows(b.db, "items");
+    const beforeOps = await asyncWb.opsSince(0);
+
+    const bad: unknown[][] = [
+      [{ id: "x" }],
+      [{ ...valid, app: "pantry" }],
+      [{ ...valid, table: "missing" }],
+    ];
+    for (const ops of bad) {
+      await expect(asyncWb.importOps(ops)).rejects.toThrow();
+      expect(await rows(b.db, "items")).toEqual(beforeRows);
+      expect(await asyncWb.opsSince(0)).toEqual(beforeOps);
+    }
+
+    expect(await rows(a.db, "items")).toEqual([{ id: "a", name: "A", qty: null }]);
+  });
+});
+
 describe("round trip", () => {
   test("replaying logged ops rebuilds the same rows as the tables", async () => {
     const { db } = setup();

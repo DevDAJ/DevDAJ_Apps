@@ -14,6 +14,7 @@
     "./changelog": "./src/changelog.ts",
     "./writer": "./src/writer.ts",
     "./keys": "./src/keys.ts",
+    "./backup": "./src/backup.ts",
     "./app.plugin.js": "./app.plugin.js",
     "./package.json": "./package.json"
   },

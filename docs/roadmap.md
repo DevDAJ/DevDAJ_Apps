@@ -42,7 +42,7 @@ Shared pieces, built once and reused. Each lands as its own small commits.
 | Change log                | `@devdaj/app-data`    | Written from day one, even before any sync exists          |
 | Backup exclusion          | `@devdaj/app-data`    | Config plugin marks the shared folder as not backed up     |
 | "Your data" logic         | `@devdaj/app-data`    | Headless: list, export, delete; each app draws the UI      |
-| Encrypted export/restore  | new headless package  | libsodium, passphrase-derived key, recovery key            |
+| Encrypted export/restore  | `@devdaj/app-data`    | `./backup` on `@devdaj/crypto`; restore merges via the log |
 | Optional sign-in          | `@devdaj/auth` + apps | Every feature except sync and sharing works signed out     |
 | Recurrence engine         | new headless package  | Used by vehicle, vault, medication, keep-in-touch          |
 | Import pipeline           | new headless package  | Parser first, model fallback, user confirms, hash cache    |
@@ -99,7 +99,7 @@ across a person's own devices is the paid tier.
 3. Crypto package: data key, Argon2id wrapping, recovery key, batch sealing;
    same API on native and web.
 4. Key storage and sharing between sibling apps.
-5. Encrypted export/restore file.
+5. Encrypted export/restore file (done: `@devdaj/app-data/backup`; Fitnexx wiring pending).
 6. Transport interface and the LAN transport; Fitnexx moves onto it.
 7. Google Drive transport.
 8. Sibling log mirroring on Android.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { parseImport } from "./backupSchema";
+import { EXTRA_KEYS, parseBackupExtra, parseImport } from "./backupSchema";
 
 const validData = {
   fitnexx_workouts: [],
@@ -49,5 +49,46 @@ describe("parseImport", () => {
     const bad = { ...validData, fitnexx_weight_unit: "stones" };
     const raw = JSON.stringify({ version: 1, data: bad });
     expect(() => parseImport(raw)).toThrow("fitnexx_weight_unit");
+  });
+});
+
+const validExtra = {
+  fitnexx_templates: "[]",
+  fitnexx_meal_templates: "[]",
+  fitnexx_schedule: "null",
+  fitnexx_gyms: "[]",
+  fitnexx_metrics_reminder: "null",
+  fitnexx_habit_reminders: JSON.stringify(validData.fitnexx_habit_reminders),
+};
+
+describe("parseBackupExtra", () => {
+  test("keeps the supported settings as raw strings", () => {
+    expect(parseBackupExtra(validExtra)).toEqual(EXTRA_KEYS.map((key) => [key, validExtra[key]]));
+  });
+
+  test("ignores unknown keys", () => {
+    expect(parseBackupExtra({ ...validExtra, other_app_setting: "1" })).toEqual(
+      EXTRA_KEYS.map((key) => [key, validExtra[key]]),
+    );
+  });
+
+  test("ignores Pro status", () => {
+    expect(parseBackupExtra({ ...validExtra, fitnexx_pro: "true" })).toEqual(
+      EXTRA_KEYS.map((key) => [key, validExtra[key]]),
+    );
+  });
+
+  test("throws when a value does not match its schema", () => {
+    expect(() => parseBackupExtra({ ...validExtra, fitnexx_templates: "{}" })).toThrow(
+      "The backup's settings are damaged.",
+    );
+    expect(() => parseBackupExtra({ ...validExtra, fitnexx_gyms: "not json" })).toThrow();
+    expect(() => parseBackupExtra({ ...validExtra, fitnexx_schedule: 1 })).toThrow();
+  });
+
+  test("throws for a non-object", () => {
+    for (const value of [null, [], "fitnexx", 3]) {
+      expect(() => parseBackupExtra(value)).toThrow("The backup's settings are damaged.");
+    }
   });
 });

@@ -53,3 +53,15 @@ change copy their old shared tables into the private database once, then the sha
 Templates, schedule, gyms (they include locations), reminders, Pro status, AI settings and sync
 secrets stay private in AsyncStorage. Data from older versions is copied into SQLite once, on
 first launch.
+
+## Encrypted backups
+
+Settings > Export Encrypted Backup seals the change log and the private settings above into one
+file with the shared data key. The first export asks for a passphrase (eight characters or more)
+and shows the recovery key once; store it, because without the passphrase it is the only way back
+in. Importing an encrypted backup merges it into this device. Old plain `.json` backups still
+import, and they replace all data.
+
+Encryption needs a native dev build because `react-native-libsodium` is native, so Expo Go and the
+web build do not offer export. iOS also needs the keychain access group `tech.devdaj.shared`
+enabled for the Fitnexx app id in the Apple Developer portal.

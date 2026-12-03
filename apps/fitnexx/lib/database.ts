@@ -86,6 +86,17 @@ export const sharedData = createSharedData(async () => {
   return state;
 }, publish);
 
+/** The open writer and shared database, for encrypted backup and key management. */
+export async function getBackupContext(): Promise<{ writer: Writer; publicDb: Db | null }> {
+  const databases = opened ?? (await getDatabases());
+  return { writer: databases.writer, publicDb: databases.publicDb };
+}
+
+/** Rebuilds the public summary views after a backup import changed the log. */
+export async function rebuildPublicSummaries(): Promise<void> {
+  await publisher.rebuildAll();
+}
+
 let importing: Promise<void> | null = null;
 
 /** Copies pre-SQLite data across once, then removes the old AsyncStorage copies. */

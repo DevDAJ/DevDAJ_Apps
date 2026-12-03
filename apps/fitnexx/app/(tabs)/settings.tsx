@@ -5,6 +5,7 @@ import {
   Alert,
   Image,
   Modal,
+  Platform,
   ScrollView,
   Switch,
   Text,
@@ -14,7 +15,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AISettingsCard } from "../../components/settings/AISettingsCard";
 import { BugReportCard } from "../../components/settings/BugReportCard";
+import {
+  PassphraseModal,
+  type PassphraseMode,
+  type PassphraseValue,
+} from "../../components/settings/PassphraseModal";
 import { ProCard } from "../../components/settings/ProCard";
+import { RecoveryKeyModal } from "../../components/settings/RecoveryKeyModal";
 import { UsageHistory } from "../../components/settings/UsageHistory";
 import { LineChart } from "../../components/shared/Sparkline";
 import {
@@ -28,7 +35,16 @@ import { SyncSheet } from "../../components/sync/SyncSheet";
 import { clearLegacyAIKeys } from "../../lib/ai";
 import { ACTIVITY_LEVELS, fmtWeight } from "../../lib/bodyMetrics";
 import { clearCache } from "../../lib/computationCache";
-import { exportData, importData } from "../../lib/export";
+import {
+  backupErrorMessage,
+  exportEncryptedBackup,
+  importLegacyBackup,
+  keyStatus,
+  pickBackupFile,
+  restoreEncryptedBackup,
+  setupEncryption,
+  unlockEncryption,
+} from "../../lib/export";
 import { storage } from "../../lib/storage";
 import { useAppStore } from "../../lib/store";
 import { createNewSyncGroup } from "../../lib/sync";
@@ -139,6 +155,10 @@ export default function SettingsScreen() {
   const [saving, setSaving] = useState(false);
   const [showSync, setShowSync] = useState(false);
   const [errorReporting, setErrorReporting] = useState(false);
+  const [passphraseMode, setPassphraseMode] = useState<PassphraseMode | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [recoveryKey, setRecoveryKey] = useState<string | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<string | null>(null);
 
   useEffect(() => {
     void getTelemetryConsent().then(setErrorReporting);
@@ -239,40 +259,101 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleExport = async () => {
+  const runExport = async () => {
     try {
-      await exportData();
+      await exportEncryptedBackup();
     } catch (err) {
-      Alert.alert(
-        "Export failed",
-        err instanceof Error ? err.message : "Could not create the export.",
-      );
+      Alert.alert("Export failed", backupErrorMessage(err));
     }
   };
 
-  const confirmImport = () => {
-    Alert.alert(
-      "Import Data",
-      "This replaces all data on this device with the contents of the backup file.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Import",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await importData();
-              Alert.alert("Done", "Data restored from backup.");
-            } catch (err) {
-              Alert.alert(
-                "Import failed",
-                err instanceof Error ? err.message : "The file could not be read.",
-              );
-            }
-          },
-        },
-      ],
-    );
+  const handleExport = async () => {
+    try {
+      const status = await keyStatus();
+      if (status === "unlocked") {
+        await runExport();
+        return;
+      }
+      setPassphraseMode(status === "none" ? "create" : "unlock");
+    } catch (err) {
+      Alert.alert("Export failed", backupErrorMessage(err));
+    }
+  };
+
+  const finishRestore = async (
+    text: string,
+    unlock?: { passphrase: string } | { recoveryKey: string },
+  ) => {
+    await restoreEncryptedBackup(text, unlock);
+    setPassphraseMode(null);
+    setPendingRestore(null);
+    Alert.alert("Done", "Backup merged into this device.");
+  };
+
+  const handlePassphraseSubmit = async (value: PassphraseValue) => {
+    if (!passphraseMode) return;
+    setBackupBusy(true);
+    try {
+      if (passphraseMode === "create" && value.passphrase) {
+        const key = await setupEncryption(value.passphrase);
+        setPassphraseMode(null);
+        setRecoveryKey(key);
+      } else if (passphraseMode === "unlock" && value.passphrase) {
+        await unlockEncryption(value.passphrase);
+        setPassphraseMode(null);
+        await runExport();
+      } else if (passphraseMode === "restore" && pendingRestore) {
+        const unlock =
+          value.recoveryKey !== undefined
+            ? { recoveryKey: value.recoveryKey }
+            : { passphrase: value.passphrase ?? "" };
+        await finishRestore(pendingRestore, unlock);
+      }
+    } catch (err) {
+      Alert.alert(
+        passphraseMode === "restore" ? "Import failed" : "Export failed",
+        backupErrorMessage(err),
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleImport = async () => {
+    try {
+      const picked = await pickBackupFile();
+      if (!picked) return;
+      if (picked.kind === "legacy") {
+        Alert.alert(
+          "Import Data",
+          "This replaces all data on this device with the contents of the backup file.",
+          [
+            { text: "Cancel", style: "cancel" },
+            {
+              text: "Import",
+              style: "destructive",
+              onPress: async () => {
+                try {
+                  await importLegacyBackup(picked.text);
+                  Alert.alert("Done", "Data restored from backup.");
+                } catch (err) {
+                  Alert.alert("Import failed", backupErrorMessage(err));
+                }
+              },
+            },
+          ],
+        );
+        return;
+      }
+      if ((await keyStatus()) === "unlocked") {
+        await finishRestore(picked.text);
+      } else {
+        setPendingRestore(picked.text);
+        setPassphraseMode("restore");
+      }
+    } catch (err) {
+      Alert.alert("Import failed", backupErrorMessage(err));
+    }
   };
 
   const weightSeries = useMemo(
@@ -983,24 +1064,26 @@ export default function SettingsScreen() {
         >
           Data
         </Text>
+        {Platform.OS !== "web" && (
+          <TouchableOpacity
+            onPress={handleExport}
+            style={{
+              backgroundColor: colors.surfaceRaised,
+              borderRadius: 10,
+              padding: 14,
+              borderWidth: 1,
+              borderColor: colors.border,
+              alignItems: "center",
+              marginBottom: 8,
+            }}
+          >
+            <Text style={{ color: colors.brand, fontSize: 15, fontWeight: "600" }}>
+              Export Encrypted Backup
+            </Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
-          onPress={handleExport}
-          style={{
-            backgroundColor: colors.surfaceRaised,
-            borderRadius: 10,
-            padding: 14,
-            borderWidth: 1,
-            borderColor: colors.border,
-            alignItems: "center",
-            marginBottom: 8,
-          }}
-        >
-          <Text style={{ color: colors.brand, fontSize: 15, fontWeight: "600" }}>
-            Export Data (JSON)
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={confirmImport}
+          onPress={handleImport}
           style={{
             backgroundColor: colors.surfaceRaised,
             borderRadius: 10,
@@ -1320,6 +1403,24 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+      <PassphraseModal
+        visible={passphraseMode !== null}
+        mode={passphraseMode ?? "unlock"}
+        busy={backupBusy}
+        onSubmit={handlePassphraseSubmit}
+        onCancel={() => {
+          setPassphraseMode(null);
+          setPendingRestore(null);
+        }}
+      />
+      <RecoveryKeyModal
+        visible={recoveryKey !== null}
+        recoveryKey={recoveryKey ?? ""}
+        onClose={() => {
+          setRecoveryKey(null);
+          void runExport();
+        }}
+      />
       <SyncSheet visible={showSync} onClose={() => setShowSync(false)} />
     </ScrollView>
   );

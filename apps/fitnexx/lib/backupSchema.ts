@@ -17,7 +17,6 @@ export const KEYS = {
   SYNC_TOKEN: "fitnexx_sync_token",
   SYNC_PEER: "fitnexx_sync_peer",
   SYNC_TOMBSTONES: "fitnexx_sync_tombstones",
-  INITIALIZED: "fitnexx_initialized",
   // Device-local only. Never include in backups or peer sync.
   FOOD_ANALYSIS_JOBS: "fitnexx_food_analysis_jobs",
 } as const;

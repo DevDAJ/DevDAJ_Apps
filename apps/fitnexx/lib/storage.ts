@@ -240,12 +240,4 @@ export const storage = {
     const raw = await AsyncStorage.getItem(KEYS.SYNC_TOMBSTONES);
     return raw ? parseSyncTombstones(JSON.parse(raw)) : createEmptySyncTombstones();
   },
-
-  async isInitialized(): Promise<boolean> {
-    return (await AsyncStorage.getItem(KEYS.INITIALIZED)) === "true";
-  },
-
-  async markInitialized(): Promise<void> {
-    await AsyncStorage.setItem(KEYS.INITIALIZED, "true");
-  },
 };

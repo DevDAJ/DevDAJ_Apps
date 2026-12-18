@@ -96,13 +96,12 @@ export function parseSyncExtra(value: unknown): ExtraSyncData {
   return value as ExtraSyncData;
 }
 
-/** Unions both sides by id, lets incoming win conflicts and drops tombstoned items. */
+/** Unions both sides by id, lets the newer item win conflicts and drops tombstoned items. */
 export function mergeSyncExtra(local: ExtraSyncData, incoming: ExtraSyncData): ExtraSyncData {
   const tombstones = mergeTombstones(local[KEYS.SYNC_TOMBSTONES], incoming[KEYS.SYNC_TOMBSTONES]);
-  const schedule = (incoming[KEYS.SCHEDULE] ?? local[KEYS.SCHEDULE]) as Record<
-    string,
-    unknown
-  > | null;
+  const localSchedule = local[KEYS.SCHEDULE] as Record<string, unknown> | null;
+  const incomingSchedule = incoming[KEYS.SCHEDULE] as Record<string, unknown> | null;
+  const schedule = mergeSchedule(localSchedule, incomingSchedule);
   return {
     [KEYS.TEMPLATES]: removeDeleted(
       mergeBy(local[KEYS.TEMPLATES], incoming[KEYS.TEMPLATES], "id"),
@@ -141,8 +140,29 @@ export function parseSyncTombstones(value: unknown): SyncTombstones {
 function mergeBy(local: unknown, incoming: unknown, key: "id"): Record<string, unknown>[] {
   const merged = new Map<string, Record<string, unknown>>();
   for (const item of local as Record<string, unknown>[]) merged.set(item[key] as string, item);
-  for (const item of incoming as Record<string, unknown>[]) merged.set(item[key] as string, item);
+  for (const item of incoming as Record<string, unknown>[]) {
+    const id = item[key] as string;
+    const existing = merged.get(id);
+    if (!existing) {
+      merged.set(id, item);
+      continue;
+    }
+    const localUpdated = typeof existing.updatedAt === "string" ? existing.updatedAt : "";
+    const incomingUpdated = typeof item.updatedAt === "string" ? item.updatedAt : "";
+    merged.set(id, incomingUpdated >= localUpdated ? item : existing);
+  }
   return Array.from(merged.values());
+}
+
+function mergeSchedule(
+  local: Record<string, unknown> | null,
+  incoming: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+  if (!local) return incoming;
+  if (!incoming) return local;
+  const localUpdated = typeof local.updatedAt === "string" ? local.updatedAt : "";
+  const incomingUpdated = typeof incoming.updatedAt === "string" ? incoming.updatedAt : "";
+  return incomingUpdated >= localUpdated ? incoming : local;
 }
 
 function mergeTombstones(local: unknown, incoming: unknown): SyncTombstones {

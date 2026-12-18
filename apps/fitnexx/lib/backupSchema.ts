@@ -19,6 +19,11 @@ export const KEYS = {
   SYNC_TOMBSTONES: "fitnexx_sync_tombstones",
   // Device-local only. Never include in backups or peer sync.
   FOOD_ANALYSIS_JOBS: "fitnexx_food_analysis_jobs",
+  // Device-local meal photo file paths. Never include in backups or peer sync.
+  MEAL_PHOTOS: "fitnexx_meal_photos",
+  MEAL_PHOTOS_MIGRATED: "fitnexx_meal_photos_migrated",
+  // Device-local display preference.
+  TIME_FORMAT: "fitnexx_time_format",
 } as const;
 
 const SCHEMA: Record<string, (v: unknown) => boolean> = {

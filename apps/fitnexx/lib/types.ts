@@ -177,6 +177,8 @@ export interface PlateauInfo {
 
 export type WeightUnit = "kg" | "lbs";
 
+export type TimeFormat = "auto" | "12h" | "24h";
+
 export type ScheduleSplit = "push_pull_legs" | "upper_lower" | "custom";
 
 export interface ScheduleDay {
@@ -188,6 +190,7 @@ export interface ScheduleDay {
 export interface Schedule {
   id: string;
   name: string;
+  updatedAt?: string;
   split: ScheduleSplit;
   days: ScheduleDay[];
 }
@@ -221,6 +224,7 @@ export interface Meal {
 export interface MealTemplate {
   id: string;
   name: string;
+  updatedAt?: string;
   calories: number;
   protein: number;
   carbs: number;
@@ -295,6 +299,7 @@ export interface FoodAnalysisJob {
 export interface Gym {
   id: string;
   name: string;
+  updatedAt?: string;
   latitude: number;
   longitude: number;
   radius: number;

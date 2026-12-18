@@ -20,9 +20,6 @@ import { storage } from "./storage";
 import { useAppStore } from "./store";
 import {
   buildPairingCode,
-  EXTRA_SYNC_KEYS,
-  type ExtraSyncData,
-  mergeSyncExtra,
   parsePairingCode,
   parseSyncExtra,
   parseSyncPeer,
@@ -289,28 +286,9 @@ async function createContext(): Promise<SyncContext> {
 
 /** Templates, schedule, meal templates and gyms are not in the change log yet. */
 const extraSync: SyncExtra = {
-  get: readExtra,
-  async merge(remote) {
-    const merged = mergeSyncExtra(await readExtra(), parseSyncExtra(remote));
-    await AsyncStorage.multiSet(EXTRA_SYNC_KEYS.map((key) => [key, JSON.stringify(merged[key])]));
-    return merged;
-  },
+  get: () => storage.getSyncSettings(),
+  merge: async (remote) => storage.mergeSyncSettings(parseSyncExtra(remote)),
 };
-
-async function readExtra(): Promise<ExtraSyncData> {
-  const values = Object.fromEntries(await AsyncStorage.multiGet([...EXTRA_SYNC_KEYS]));
-  const json = (key: string, fallback: unknown): unknown => {
-    const raw = values[key];
-    return raw == null ? fallback : (JSON.parse(raw) as unknown);
-  };
-  return {
-    [KEYS.TEMPLATES]: json(KEYS.TEMPLATES, []),
-    [KEYS.SCHEDULE]: json(KEYS.SCHEDULE, null),
-    [KEYS.MEAL_TEMPLATES]: json(KEYS.MEAL_TEMPLATES, []),
-    [KEYS.GYMS]: json(KEYS.GYMS, []),
-    [KEYS.SYNC_TOMBSTONES]: await storage.getSyncTombstones(),
-  };
-}
 
 async function refreshAfterSync(): Promise<void> {
   await rebuildPublicSummaries();

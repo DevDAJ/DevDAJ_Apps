@@ -54,7 +54,7 @@ describe("sync protocol", () => {
     );
   });
 
-  test("unions records and lets incoming conflicts win", () => {
+  test("unions records and lets incoming conflicts win when neither has updatedAt", () => {
     const local = emptyExtra();
     local[KEYS.TEMPLATES] = [
       { id: "shared", name: "Local" },
@@ -71,6 +71,34 @@ describe("sync protocol", () => {
       { id: "local", name: "Keep" },
       { id: "remote", name: "Add" },
     ]);
+  });
+
+  test("keeps the newer local template over an older incoming edit", () => {
+    const local = emptyExtra();
+    local[KEYS.TEMPLATES] = [
+      { id: "t1", name: "Local edit", updatedAt: "2026-01-02T00:00:00.000Z" },
+    ];
+    const incoming = emptyExtra();
+    incoming[KEYS.TEMPLATES] = [
+      { id: "t1", name: "Older remote", updatedAt: "2026-01-01T00:00:00.000Z" },
+    ];
+
+    expect(mergeSyncExtra(local, incoming)[KEYS.TEMPLATES]).toEqual([
+      { id: "t1", name: "Local edit", updatedAt: "2026-01-02T00:00:00.000Z" },
+    ]);
+  });
+
+  test("keeps the newer local schedule over an older incoming schedule", () => {
+    const local = emptyExtra();
+    local[KEYS.SCHEDULE] = { id: "s1", name: "Local", updatedAt: "2026-01-02T00:00:00.000Z" };
+    const incoming = emptyExtra();
+    incoming[KEYS.SCHEDULE] = { id: "s1", name: "Remote", updatedAt: "2026-01-01T00:00:00.000Z" };
+
+    expect(mergeSyncExtra(local, incoming)[KEYS.SCHEDULE]).toEqual({
+      id: "s1",
+      name: "Local",
+      updatedAt: "2026-01-02T00:00:00.000Z",
+    });
   });
 
   test("merging the merged value again converges", () => {

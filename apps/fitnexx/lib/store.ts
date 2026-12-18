@@ -3,6 +3,7 @@ import { getDetectedGymId, startGymGeofencing } from "./geofencing";
 import { detectCurrentGym } from "./location";
 import { ensureNotificationPermission, rescheduleAll } from "./notifications";
 import { storage } from "./storage";
+import { dayKey } from "./streak";
 import type {
   BodyMetrics,
   Gym,
@@ -250,12 +251,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   addWater: async (ml) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const waterLog = {
-      ...get().waterLog,
-      [today]: Math.max(0, (get().waterLog[today] || 0) + ml),
-    };
-    await storage.saveWaterLog(waterLog);
+    const today = dayKey(new Date());
+    const current = get().waterLog[today] ?? 0;
+    const delta = Math.max(ml, -current);
+    if (delta === 0) return;
+    await storage.addWater(today, delta);
+    const waterLog = await storage.getWaterLog();
     set({ waterLog });
   },
 

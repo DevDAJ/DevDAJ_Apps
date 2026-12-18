@@ -434,6 +434,14 @@ describe("shared SQLite data", () => {
     expect(await data.getDailyCalorieGoal()).toBeNull();
   });
 
+  test("addWater sums on the same day and keeps other days", async () => {
+    const { data } = await setup();
+    await data.saveWaterLog({ "2026-11-17": 200 });
+    await data.addWater("2026-11-18", 250);
+    await data.addWater("2026-11-18", 300);
+    expect(await data.getWaterLog()).toEqual({ "2026-11-17": 200, "2026-11-18": 550 });
+  });
+
   test("replaceAll swaps everything atomically; clearAll empties it", async () => {
     const { data } = await setup();
     await data.saveMeal({ ...meal, id: "old" });

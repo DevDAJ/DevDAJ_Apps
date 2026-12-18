@@ -1,10 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Crypto from "expo-crypto";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { Alert, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, Text } from "tamagui";
+import { Button, Text, XStack } from "tamagui";
 
-import { AppButton, Card, ScreenTitle, SectionLabel } from "../../components/ui";
+import { AppButton, AppTextInput, Card, ScreenTitle, SectionLabel } from "../../components/ui";
+import { itemsToStock } from "../../lib/grocery";
 import { useHouseholdStore, useRows } from "../../lib/householdStore";
 import { colors, fontSizes, spacing } from "../../lib/theme";
 
@@ -15,8 +18,10 @@ export default function GroceryListScreen() {
   const insets = useSafeAreaInsets();
   const lists = useRows("grocery_list");
   const allItems = useRows("grocery_item");
+  const pantry = useRows("pantry_item");
   const upsert = useHouseholdStore((store) => store.upsert);
   const remove = useHouseholdStore((store) => store.remove);
+  const [draft, setDraft] = useState("");
   const list = lists.find((item) => item.id === listId);
   const items = allItems
     .filter((item) => item.listId === listId)
@@ -40,12 +45,47 @@ export default function GroceryListScreen() {
     );
   }
 
+  const addItem = () => {
+    const trimmed = draft.trim();
+    if (!trimmed) {
+      return;
+    }
+    upsert("grocery_item", Crypto.randomUUID(), {
+      listId: list.id,
+      name: trimmed,
+      quantity: null,
+      unit: null,
+      checked: false,
+    });
+    setDraft("");
+  };
+
   const setComplete = (completed: boolean) => {
     const { id: listRowId, ...listData } = list;
     upsert("grocery_list", listRowId, {
       ...listData,
       completedAt: completed ? new Date().toISOString() : null,
     });
+  };
+
+  const completeList = () => {
+    setComplete(true);
+    const names = itemsToStock(items, pantry);
+    if (names.length === 0) {
+      return;
+    }
+    const count = `${names.length} bought ${names.length === 1 ? "item" : "items"}`;
+    Alert.alert("Add to pantry?", `Add ${count} to your pantry: ${names.join(", ")}`, [
+      { text: "Not now", style: "cancel" },
+      {
+        text: "Add",
+        onPress: () => {
+          for (const name of names) {
+            upsert("pantry_item", Crypto.randomUUID(), { name, category: "pantry" });
+          }
+        },
+      },
+    ]);
   };
 
   const deleteList = () => {
@@ -143,11 +183,24 @@ export default function GroceryListScreen() {
             </Button>
           ))
         )}
+        <XStack alignItems="center" gap={spacing.sm} marginTop={spacing.md}>
+          <AppTextInput
+            accessibilityLabel="Grocery item name"
+            flex={1}
+            onChangeText={setDraft}
+            onSubmitEditing={addItem}
+            placeholder="Add an item"
+            value={draft}
+          />
+          <AppButton accessibilityLabel="Add grocery item" onPress={addItem}>
+            Add
+          </AppButton>
+        </XStack>
       </Card>
 
       <AppButton
         accessibilityLabel={list.completedAt ? "Reopen list" : "Mark list complete"}
-        onPress={() => setComplete(!list.completedAt)}
+        onPress={() => (list.completedAt ? setComplete(false) : completeList())}
       >
         {list.completedAt ? "Reopen" : "Mark complete"}
       </AppButton>

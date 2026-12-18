@@ -129,7 +129,7 @@ function Home() {
           <ol className="relative flex flex-col gap-4">
             <span
               aria-hidden
-              className="absolute top-8 bottom-8 left-[29px] w-1 rounded-full bg-line-cobalt/80"
+              className="absolute top-8 bottom-8 left-[29px] z-[5] w-1 rounded-full bg-line-cobalt/80"
             />
             {HOW.map(({ title, body, icon: Icon }) => (
               <li

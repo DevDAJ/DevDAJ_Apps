@@ -51,7 +51,7 @@ function Home() {
 
   const intro = (
     <>
-      <h1 className="max-w-[17ch] text-[clamp(2.4rem,4.4vw,4rem)] leading-[1.02] font-semibold tracking-[-0.04em] text-balance">
+      <h1 className="max-w-[17ch] text-[clamp(2.4rem,4.4vw,3.25rem)] leading-[1.02] font-semibold tracking-[-0.04em] text-balance">
         Private apps that talk to each other on your phone.
       </h1>
       <p className="mt-5 max-w-[44ch] text-lg leading-relaxed text-pretty text-muted-foreground">
@@ -74,11 +74,12 @@ function Home() {
     <main>
       {/* Hero: the network map, framed like a product shot, headline in its quiet corner. */}
       <section className="mx-auto max-w-[80rem] px-4 pt-8 sm:px-8 md:pt-10">
-        <div className="md:hidden">{intro}</div>
-        <div className="dot-grid relative mt-10 overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-[var(--shadow-lift)] md:mt-0">
+        <div className="xl:hidden">{intro}</div>
+        <div className="dot-grid relative mt-10 overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-[var(--shadow-lift)] xl:mt-0">
           <div className="relative hidden px-6 pt-4 pb-2 md:block lg:px-10">
             <TransitMap variant="wide" active={active} onActive={setActive} />
-            <div className="absolute top-[7%] left-6 w-[46%] lg:left-10">{intro}</div>
+            {/* Overlaid only where the map is full size; narrower, the headline would hit the Fitnexx line. */}
+            <div className="absolute top-[7%] left-10 hidden w-[46%] xl:block">{intro}</div>
           </div>
           <TransitMap
             variant="tall"

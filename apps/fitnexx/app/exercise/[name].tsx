@@ -8,6 +8,7 @@ import { analyzeExerciseTrend } from "../../lib/analysis/exerciseTrend";
 import { detectPlateaus } from "../../lib/analysis/plateauDetection";
 import { detectPrematurePrs } from "../../lib/analysis/prematurePr";
 import { getPlateauAdvice, getSetCommentary } from "../../lib/analysis/setCommentary";
+import { withoutCardio } from "../../lib/cardio";
 import { getRemoteExerciseByName } from "../../lib/exerciseDatabase";
 import { useAppStore } from "../../lib/store";
 import { colors, radii, spacing } from "../../lib/theme";
@@ -24,21 +25,22 @@ export default function ExerciseDetailScreen() {
   const insets = useSafeAreaInsets();
   const { name } = useLocalSearchParams<{ name: string }>();
   const workouts = useAppStore((s) => s.workouts);
+  const strengthWorkouts = useMemo(() => withoutCardio(workouts), [workouts]);
   const exerciseName = decodeURIComponent(name ?? "");
 
   const trend = useMemo(
-    () => analyzeExerciseTrend(exerciseName, workouts),
-    [exerciseName, workouts],
+    () => analyzeExerciseTrend(exerciseName, strengthWorkouts),
+    [exerciseName, strengthWorkouts],
   );
 
   const commentaries = useMemo(
-    () => getSetCommentary(workouts, exerciseName),
-    [workouts, exerciseName],
+    () => getSetCommentary(strengthWorkouts, exerciseName),
+    [strengthWorkouts, exerciseName],
   );
 
   const plateaus = useMemo(
-    () => detectPlateaus(workouts).filter((p) => p.exerciseName === exerciseName),
-    [workouts, exerciseName],
+    () => detectPlateaus(strengthWorkouts).filter((p) => p.exerciseName === exerciseName),
+    [strengthWorkouts, exerciseName],
   );
 
   const [asset, setAsset] = useState<ExerciseAsset | undefined>(undefined);
@@ -55,12 +57,12 @@ export default function ExerciseDetailScreen() {
   }, [exerciseName]);
 
   const premature = useMemo(
-    () => detectPrematurePrs(workouts).find((p) => p.exerciseName === exerciseName),
-    [workouts, exerciseName],
+    () => detectPrematurePrs(strengthWorkouts).find((p) => p.exerciseName === exerciseName),
+    [strengthWorkouts, exerciseName],
   );
 
   const sessionHistory = useMemo(() => {
-    const sorted = [...workouts].sort(
+    const sorted = [...strengthWorkouts].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
 
@@ -87,7 +89,7 @@ export default function ExerciseDetailScreen() {
       })
       .filter(Boolean)
       .reverse();
-  }, [workouts, exerciseName]);
+  }, [strengthWorkouts, exerciseName]);
 
   const trendColor = TREND_COLORS[trend.status] ?? colors.textMuted;
   const trendLabel = trend.status.charAt(0).toUpperCase() + trend.status.slice(1);

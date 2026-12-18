@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExerciseSuggestions } from "../../components/ExerciseSuggestions";
+import { CardioBlock } from "../../components/logging/CardioBlock";
 import { ExerciseBlock } from "../../components/logging/ExerciseBlock";
 import { ExercisePicker } from "../../components/logging/ExercisePicker";
 import { RestTimer } from "../../components/logging/RestTimer";
@@ -16,6 +17,7 @@ import { useToast } from "../../components/shared/Toast";
 import { AppButton, AppTextInput, EmptyState, ScreenTitle } from "../../components/shared/ui";
 import { TodaySchedule } from "../../components/TodaySchedule";
 import { detectPrs, detectSessionVolumePr } from "../../lib/analysis/prDetection";
+import { withoutCardio } from "../../lib/cardio";
 import { isExerciseAvailable } from "../../lib/gyms";
 import { useAppStore } from "../../lib/store";
 import { saveWorkoutAsTemplate } from "../../lib/templates";
@@ -41,6 +43,7 @@ export default function LoggingScreen() {
   const [title, setTitle] = useState("");
   const [exercises, setExercises] = useState<ExerciseEntry[]>([]);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [pickerKind, setPickerKind] = useState<"strength" | "cardio">("strength");
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
   const [showScheduleSetup, setShowScheduleSetup] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -49,19 +52,34 @@ export default function LoggingScreen() {
   const [startTime] = useState(Date.now());
 
   const addExercise = (asset: ExerciseAsset) => {
-    const newEntry: ExerciseEntry = {
-      exerciseName: asset.name,
-      sets: [{ weight: 0, reps: 0, setType: "normal" }],
-    };
+    const isCardioExercise = pickerKind === "cardio" || asset.category === "cardio";
+    const newEntry: ExerciseEntry = isCardioExercise
+      ? {
+          exerciseName: asset.name,
+          kind: "cardio",
+          sets: [{ weight: 0, reps: 0, setType: "normal", durationSec: 0, speed: 0 }],
+        }
+      : {
+          exerciseName: asset.name,
+          sets: [{ weight: 0, reps: 0, setType: "normal" }],
+        };
     setExercises((e) => [...e, newEntry]);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const addExerciseFromTemplate = (ex: {
     exerciseName: string;
     targetSets: number;
     targetReps: number;
+    kind?: "cardio";
   }) => {
+    if (ex.kind === "cardio") {
+      return {
+        exerciseName: ex.exerciseName,
+        kind: "cardio" as const,
+        sets: [{ weight: 0, reps: 0, setType: "normal" as const, durationSec: 0, speed: 0 }],
+      };
+    }
     const sets: WorkoutSet[] = Array.from({ length: ex.targetSets }, () => ({
       weight: 0,
       reps: ex.targetReps,
@@ -102,7 +120,7 @@ export default function LoggingScreen() {
       totalVolume: calculateTotalVolume(),
     };
 
-    const prResults = detectPrs([...workouts, workout]);
+    const prResults = detectPrs(withoutCardio([...workouts, workout]));
     const recentPrs = prResults.filter((pr) => pr.date === workout.date);
     for (const pr of recentPrs) {
       const ex = workout.exercises.find((e) => e.exerciseName === pr.exerciseName);
@@ -263,7 +281,14 @@ export default function LoggingScreen() {
                 Add an exercise or load a template to get your sets in.
               </Text>
               <View style={{ flexDirection: "row", gap: 10, marginTop: 20 }}>
-                <AppButton onPress={() => setShowExercisePicker(true)}>+ Add Exercise</AppButton>
+                <AppButton
+                  onPress={() => {
+                    setPickerKind("strength");
+                    setShowExercisePicker(true);
+                  }}
+                >
+                  + Add Exercise
+                </AppButton>
                 <AppButton onPress={() => setShowTemplatePicker(true)} variant="secondary">
                   Load Template
                 </AppButton>
@@ -324,7 +349,11 @@ export default function LoggingScreen() {
                 </TouchableOpacity>
               </View>
 
+              <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>
+                Strength
+              </Text>
               {exercises.map((entry, i) => {
+                if (entry.kind === "cardio") return null;
                 const missing = needsUnavailableEquipment(entry, currentGym, equipment);
                 return (
                   <View key={`${entry.exerciseName}-${i}`}>
@@ -363,7 +392,10 @@ export default function LoggingScreen() {
               })}
 
               <TouchableOpacity
-                onPress={() => setShowExercisePicker(true)}
+                onPress={() => {
+                  setPickerKind("strength");
+                  setShowExercisePicker(true);
+                }}
                 style={{
                   backgroundColor: colors.surface,
                   borderRadius: 14,
@@ -382,6 +414,57 @@ export default function LoggingScreen() {
                   }}
                 >
                   + Add Exercise
+                </Text>
+              </TouchableOpacity>
+
+              <Text
+                style={{
+                  color: colors.textSecondary,
+                  fontSize: 13,
+                  fontWeight: "700",
+                  marginTop: 8,
+                }}
+              >
+                Cardio
+              </Text>
+              {exercises.map((entry, i) => {
+                if (entry.kind !== "cardio") return null;
+                return (
+                  <CardioBlock
+                    key={`${entry.exerciseName}-${i}`}
+                    entry={entry}
+                    exerciseIndex={i}
+                    onUpdateExercise={updateExercise}
+                    onRemoveExercise={removeExercise}
+                    asset={byName[entry.exerciseName.toLowerCase()]}
+                    onShowInfo={setInfoItem}
+                  />
+                );
+              })}
+
+              <TouchableOpacity
+                onPress={() => {
+                  setPickerKind("cardio");
+                  setShowExercisePicker(true);
+                }}
+                style={{
+                  backgroundColor: colors.surface,
+                  borderRadius: 14,
+                  padding: 16,
+                  borderWidth: 1,
+                  borderColor: colors.brand,
+                  borderStyle: "dashed",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    color: colors.brand,
+                    fontSize: 15,
+                    fontWeight: "700",
+                  }}
+                >
+                  + Add Cardio
                 </Text>
               </TouchableOpacity>
 
@@ -426,6 +509,7 @@ export default function LoggingScreen() {
 
       <ExercisePicker
         visible={showExercisePicker}
+        initialCategory={pickerKind === "cardio" ? "cardio" : undefined}
         onSelect={addExercise}
         onClose={() => setShowExercisePicker(false)}
       />

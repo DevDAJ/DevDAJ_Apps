@@ -216,6 +216,104 @@ describe("shared SQLite data", () => {
     expect(await data.getWorkouts()).toEqual([workout]);
   });
 
+  test("workout with cardio round-trips and strength-only stays clean", async () => {
+    const { data } = await setup();
+    const mixed: Workout = {
+      id: "w-cardio",
+      date: "2026-11-17T09:00:00.000Z",
+      title: "Mixed",
+      duration: 1800,
+      totalVolume: 500,
+      exercises: [
+        {
+          exerciseName: "Bench Press",
+          sets: [{ weight: 80, reps: 8, setType: "normal" as never }],
+        },
+        {
+          exerciseName: "Treadmill",
+          kind: "cardio",
+          rounds: 4,
+          sets: [
+            {
+              weight: 0,
+              reps: 0,
+              setType: "normal" as never,
+              durationSec: 30,
+              speed: 16,
+              incline: 2,
+            },
+            { weight: 0, reps: 0, setType: "normal" as never, durationSec: 60, speed: 6 },
+          ],
+        },
+      ],
+    };
+    await data.saveWorkout(mixed);
+    expect(await data.getWorkouts()).toEqual([mixed]);
+
+    const strengthOnly: Workout = {
+      ...workout,
+      id: "w-strength",
+      exercises: [
+        { exerciseName: "Squat", sets: [{ weight: 100, reps: 5, setType: "normal" as never }] },
+      ],
+    };
+    await data.saveWorkout(strengthOnly);
+    const saved = (await data.getWorkouts()).find((entry) => entry.id === "w-strength");
+    expect(saved).toEqual(strengthOnly);
+    expect(saved?.exercises[0].kind).toBeUndefined();
+    expect(saved?.exercises[0].rounds).toBeUndefined();
+    expect(saved?.exercises[0].sets[0].durationSec).toBeUndefined();
+  });
+
+  test("v2 to v3 migration keeps data and adds cardio columns", async () => {
+    const db = nodeDb();
+    db.raw.exec(`
+      CREATE TABLE workouts (
+        id TEXT PRIMARY KEY, date TEXT NOT NULL, title TEXT NOT NULL,
+        duration REAL NOT NULL, total_volume REAL NOT NULL
+      );
+      CREATE TABLE workout_exercises (
+        id TEXT PRIMARY KEY,
+        workout_id TEXT NOT NULL REFERENCES workouts (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL, exercise_name TEXT NOT NULL,
+        UNIQUE (workout_id, position)
+      );
+      CREATE TABLE workout_sets (
+        id TEXT PRIMARY KEY,
+        workout_id TEXT NOT NULL REFERENCES workouts (id) ON DELETE CASCADE,
+        exercise_position INTEGER NOT NULL, position INTEGER NOT NULL,
+        exercise_name TEXT NOT NULL, weight REAL NOT NULL, reps REAL NOT NULL, rpe REAL,
+        set_type TEXT NOT NULL, is_pr INTEGER, pr_types TEXT, notes TEXT,
+        UNIQUE (workout_id, exercise_position, position)
+      );
+      CREATE INDEX workout_sets_exercise_idx ON workout_sets (exercise_name);
+      PRAGMA user_version = 2;
+    `);
+    await db.runAsync(
+      "INSERT INTO workouts (id, date, title, duration, total_volume) VALUES (?, ?, ?, ?, ?)",
+      ["w1", workout.date, workout.title, workout.duration, workout.totalVolume],
+    );
+    await db.runAsync(
+      "INSERT INTO workout_exercises (id, workout_id, position, exercise_name) VALUES (?, ?, ?, ?)",
+      [exerciseRowId("w1", 0), "w1", 0, "Bench Press"],
+    );
+    await db.runAsync(
+      `INSERT INTO workout_sets (id, workout_id, exercise_position, position, exercise_name,
+         weight, reps, rpe, set_type, is_pr, pr_types, notes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [setRowId("w1", 0, 0), "w1", 0, 0, "Bench Press", 80, 8, null, "normal", null, null, null],
+    );
+
+    await migrate(db);
+    const { getWriter } = await writerFor(db);
+    const data = createSharedData(getWriter);
+    const loaded = await data.getWorkouts();
+    expect(loaded[0].exercises[0].kind).toBeUndefined();
+    expect(loaded[0].exercises[0].rounds).toBeUndefined();
+    expect(loaded[0].exercises[0].sets[0].durationSec).toBeUndefined();
+    expect(loaded[0].exercises[0].sets[0].speed).toBeUndefined();
+  });
+
   test("other apps can query sets as plain rows", async () => {
     const { db, data } = await setup();
     await data.saveWorkout(workout);

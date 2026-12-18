@@ -7,6 +7,14 @@ Imported from the standalone `DevDAJ/fitnexx` repo (mobile app only). Its backen
 [`apps/web`](../web/README.md) under `/api/v1/fitnexx/*`; point `EXPO_PUBLIC_API_URL` at that server
 (locally `http://localhost:3001`, run with `vp run web#dev`).
 
+## Screenshots
+
+Android dev build on generated demo data (see [Demo data](#demo-data)).
+
+| Dashboard                                    | Workout logging                                          | Workout history                                          | Meals                                | Muscles                                  |
+| -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| ![Dashboard](docs/screenshots/dashboard.jpg) | ![Workout logging](docs/screenshots/workout-logging.jpg) | ![Workout history](docs/screenshots/workout-history.jpg) | ![Meals](docs/screenshots/meals.jpg) | ![Muscles](docs/screenshots/muscles.jpg) |
+
 ## Layout
 
 | Path                  | What                                                       |

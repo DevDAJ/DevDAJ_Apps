@@ -1,4 +1,5 @@
 import { ScrollView, Text, View } from "react-native";
+import { dayKey } from "../../lib/streak";
 import { colors } from "../../lib/theme";
 import type { DailySummary } from "../../lib/types";
 import { Card, SectionLabel } from "../shared/ui";
@@ -39,7 +40,7 @@ export function ActivityHeatmap({ dailySummaries }: { dailySummaries: DailySumma
 
   const d = new Date(startDate);
   while (d <= today) {
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = dayKey(d);
     const summary = summaryMap.get(dateStr);
     const count = summary?.sets || 0;
     const intensity = maxVolume > 0 ? (summary?.totalVolume || 0) / maxVolume : 0;

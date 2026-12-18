@@ -1,4 +1,5 @@
 import type { Workout } from "../types";
+import { dayKey } from "../streak";
 
 export interface InjuryRiskResult {
   score: number; // 0-100
@@ -36,7 +37,7 @@ export function computeInjuryRisk(workouts: Workout[]): InjuryRiskResult {
   for (const w of sorted) {
     const d = new Date(w.date);
     if (now - d.getTime() <= recentDays * 86400000) {
-      trainingDays.add(d.toISOString().split("T")[0]);
+      trainingDays.add(dayKey(d));
     }
   }
   const restDays = recentDays - trainingDays.size;

@@ -1,8 +1,55 @@
-import { useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import type { TextStyle } from "react-native";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { colors } from "../../lib/theme";
 import type { WorkoutSet } from "../../lib/types";
+
+export const DecimalInput = forwardRef<
+  TextInput,
+  {
+    value: number | undefined;
+    onValueChange: (v: number | undefined) => void;
+    placeholder: string;
+    style: TextStyle;
+    allowUndefined?: boolean;
+  } & Omit<ComponentProps<typeof TextInput>, "value" | "onChangeText" | "style" | "placeholder">
+>(function DecimalInput(
+  { value, onValueChange, placeholder, style, allowUndefined, ...rest },
+  ref,
+) {
+  const [text, setText] = useState(value ? String(value) : "");
+
+  useEffect(() => {
+    const parsed = parseFloat(text.replace(",", "."));
+    // 0 counts as empty so "0" while typing "0.5" is kept.
+    const current = parsed > 0 ? parsed : undefined;
+    const prop = value && value > 0 ? value : undefined;
+    if (current !== prop) {
+      setText(prop ? String(prop) : "");
+    }
+  }, [value]);
+
+  return (
+    <TextInput
+      ref={ref}
+      placeholder={placeholder}
+      placeholderTextColor={colors.textMuted}
+      value={text}
+      onChangeText={(t) => {
+        setText(t);
+        const parsed = parseFloat(t.replace(",", "."));
+        if (allowUndefined) {
+          onValueChange(Number.isFinite(parsed) ? parsed : undefined);
+        } else {
+          onValueChange(Number.isFinite(parsed) ? parsed : 0);
+        }
+      }}
+      style={style}
+      {...rest}
+    />
+  );
+});
 
 export function SetRow({
   set,
@@ -52,14 +99,13 @@ export function SetRow({
           {index + 1}
         </Text>
 
-        <TextInput
+        <DecimalInput
           placeholder="0"
-          placeholderTextColor={colors.textMuted}
           keyboardType="decimal-pad"
           returnKeyType="next"
           selectTextOnFocus
-          value={set.weight > 0 ? String(set.weight) : ""}
-          onChangeText={(t) => onUpdate({ weight: parseFloat(t) || 0 })}
+          value={set.weight}
+          onValueChange={(v) => onUpdate({ weight: v ?? 0 })}
           onSubmitEditing={() => repsRef.current?.focus()}
           style={{ ...inputStyle, width: 65 }}
         />
@@ -77,16 +123,16 @@ export function SetRow({
           style={{ ...inputStyle, width: 55 }}
         />
 
-        <TextInput
+        <DecimalInput
           ref={rpeRef}
           placeholder="RPE"
-          placeholderTextColor={colors.textMuted}
           keyboardType="decimal-pad"
           returnKeyType="done"
           selectTextOnFocus
-          value={set.rpe ? String(set.rpe) : ""}
-          onChangeText={(t) => onUpdate({ rpe: parseFloat(t) || undefined })}
-          onSubmitEditing={(e) => e.target.blur()}
+          value={set.rpe}
+          allowUndefined
+          onValueChange={(v) => onUpdate({ rpe: v ?? undefined })}
+          onSubmitEditing={(e) => e.currentTarget.blur()}
           style={{ ...inputStyle, width: 50 }}
         />
 

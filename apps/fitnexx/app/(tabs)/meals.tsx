@@ -1297,7 +1297,15 @@ export default function MealsScreen() {
                           }}
                         >
                           <TouchableOpacity
-                            onPress={() => void retryFoodAnalysisJob(job.id)}
+                            onPress={() => {
+                              void retryFoodAnalysisJob(job.id).then(() => {
+                                if (user) {
+                                  void drainFoodAnalysisQueue({ ownerId: user.id }).catch(
+                                    () => undefined,
+                                  );
+                                }
+                              });
+                            }}
                             style={{
                               flex: 1,
                               borderRadius: 8,

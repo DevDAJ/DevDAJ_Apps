@@ -152,6 +152,7 @@ export async function retryFoodAnalysisJob(id: string): Promise<void> {
     ...job,
     status: "pending",
     attempts: 0,
+    createdAt: new Date().toISOString(),
     nextAttemptAt: new Date().toISOString(),
     lastError: undefined,
   }));

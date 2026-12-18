@@ -171,10 +171,25 @@ export function computeStrengthBalance(workouts: Workout[]): BalanceFinding[] {
         if (working.length === 0) continue;
         const bestSet = Math.max(...working.map((s) => calculate1RM(s.weight, s.reps)));
 
-        if (pair.numerator.some((n) => name.includes(n))) {
+        const numLen = pair.numerator.reduce(
+          (max, n) => (name.includes(n) && n.length > max ? n.length : max),
+          0,
+        );
+        const denLen = pair.denominator.reduce(
+          (max, d) => (name.includes(d) && d.length > max ? d.length : max),
+          0,
+        );
+
+        if (numLen > 0 && denLen > 0) {
+          if (numLen > denLen) {
+            bestNum = Math.max(bestNum, bestSet);
+          } else if (denLen > numLen) {
+            bestDen = Math.max(bestDen, bestSet);
+          }
+          // equal: skip this exercise for this pair
+        } else if (numLen > 0) {
           bestNum = Math.max(bestNum, bestSet);
-        }
-        if (pair.denominator.some((d) => name.includes(d))) {
+        } else if (denLen > 0) {
           bestDen = Math.max(bestDen, bestSet);
         }
       }

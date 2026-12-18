@@ -1,5 +1,6 @@
 import { Text, TouchableOpacity, View } from "react-native";
 import { useAppStore } from "../../lib/store";
+import { dayKey } from "../../lib/streak";
 import { colors, radii } from "../../lib/theme";
 import { Card, SectionLabel } from "../shared/ui";
 
@@ -8,8 +9,8 @@ const GOAL = 2000;
 export function WaterCard() {
   const waterLog = useAppStore((s) => s.waterLog);
   const addWater = useAppStore((s) => s.addWater);
-  const today = new Date().toISOString().slice(0, 10);
-  const ml = waterLog[today] ?? 0;
+  const today = dayKey(new Date());
+  const ml = Math.max(0, waterLog[today] ?? 0);
   const pct = Math.min((ml / GOAL) * 100, 100);
 
   return (

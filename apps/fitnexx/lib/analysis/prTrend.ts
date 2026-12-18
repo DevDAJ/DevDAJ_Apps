@@ -11,7 +11,7 @@ export function computePrTrend(workouts: Workout[], windowDays: number): PrTrend
   const stepDays = windowDays <= 30 ? 1 : 7;
   const points: PrTrendPoint[] = [];
 
-  for (let i = windowDays; i >= 0; i -= stepDays) {
+  for (let i = windowDays - (windowDays % stepDays); i >= 0; i -= stepDays) {
     const start = now - (i + stepDays) * 86400000;
     const end = now - i * 86400000;
     const count = workouts

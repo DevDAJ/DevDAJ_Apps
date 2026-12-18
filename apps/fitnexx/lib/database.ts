@@ -4,6 +4,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { openDatabaseAsync } from "expo-sqlite";
 import { KEYS } from "./backupSchema";
+import { DEMO } from "./demo";
+import { buildDemoData } from "./demoSeed";
 import { copyLegacyShared, createPublisher, migratePublic, type PublicChange } from "./publicData";
 import {
   baselineIfEmpty,
@@ -34,11 +36,14 @@ let opened: Databases | null = null;
 function getDatabases(): Promise<Databases> {
   if (!opening) {
     opening = (async () => {
-      const privateDb = (await openDatabaseAsync("fitnexx-data.db")) as Db;
+      const privateDb = (await openDatabaseAsync(
+        DEMO ? "fitnexx-demo.db" : "fitnexx-data.db",
+      )) as Db;
       await privateDb.execAsync("PRAGMA journal_mode = WAL;");
       await migrate(privateDb);
 
-      const publicDb = appData.configured ? ((await appData.open()) as Db) : null;
+      // Demo mode never publishes to the shared data.db that sibling apps read.
+      const publicDb = appData.configured && !DEMO ? ((await appData.open()) as Db) : null;
       if (publicDb) await copyLegacyShared(publicDb, privateDb);
 
       const writer = await openWriter(privateDb, {
@@ -104,6 +109,12 @@ function importLegacyOnce(): Promise<void> {
   if (!importing) {
     importing = (async () => {
       if ((await AsyncStorage.getItem(LEGACY_IMPORTED_KEY)) === "true") return;
+      if (DEMO) {
+        // AsyncStorage is namespaced in demo mode, so this flag is the demo database's own.
+        await rawImport(buildDemoData(new Date()));
+        await AsyncStorage.setItem(LEGACY_IMPORTED_KEY, "true");
+        return;
+      }
       const values = Object.fromEntries(await AsyncStorage.multiGet([...SHARED_KEYS]));
       const json = <T>(key: string): T | undefined => {
         const raw = values[key];

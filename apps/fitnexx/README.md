@@ -32,6 +32,16 @@ vp check                  # lint, format, type check (whole repo)
 
 Or from `apps/fitnexx`: `vp run tunnel`, `vp run android`, `vp run ios`.
 
+### Demo data
+
+Set `EXPO_PUBLIC_FITNEXX_DEMO=1` in `.env` and restart Metro (`expo start -c`) to run a dev
+build on about 90 days of generated workouts, meals, weigh-ins and water. Demo mode opens
+`fitnexx-demo.db` instead of `fitnexx-data.db`, prefixes every AsyncStorage key with
+`fitnexx_demo:` (so sign-in, sync pairing and settings start fresh), and never opens the shared
+`data.db`. Your real log is not read or written; unset the flag to get it back. Release builds
+ignore the flag. To reseed, use Settings › Clear All Data while in demo mode, which only clears
+the demo copy.
+
 ## Releases
 
 Push a tag `fitnexx-vX.Y.Z` (or run the workflow manually) to trigger

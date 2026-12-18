@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SessionCard } from "../components/logging/SessionCard";
+import { useDeleteWorkout } from "../components/logging/useDeleteWorkout";
 import { ScreenTitle } from "../components/shared/ui";
 import { useAppStore } from "../lib/store";
 import { plural } from "../lib/format";
@@ -13,6 +14,7 @@ export default function AllWorkoutsScreen() {
   const workouts = useAppStore((s) => s.workouts);
   const router = useRouter();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const deleteWithUndo = useDeleteWorkout();
 
   return (
     <ScrollView
@@ -48,7 +50,8 @@ export default function AllWorkoutsScreen() {
 
       {workouts.map((workout, wi) => {
         const isExpanded = expandedId === workout.id;
-        const prevWorkout = wi < workouts.length - 1 ? workouts[wi + 1] : null;
+        // Same comparison as the Workouts tab: the last earlier session with the same title.
+        const prevWorkout = workouts.slice(wi + 1).find((w) => w.title === workout.title) ?? null;
         return (
           <SessionCard
             key={workout.id}
@@ -57,6 +60,8 @@ export default function AllWorkoutsScreen() {
             isExpanded={isExpanded}
             onToggle={() => setExpandedId(isExpanded ? null : workout.id)}
             onExercisePress={(name) => router.push(`/exercise/${encodeURIComponent(name)}`)}
+            onEdit={() => router.navigate({ pathname: "/logging", params: { edit: workout.id } })}
+            onDelete={() => deleteWithUndo(workout)}
           />
         );
       })}

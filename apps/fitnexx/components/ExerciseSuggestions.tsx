@@ -11,7 +11,7 @@ import type { ExerciseSuggestion } from "../lib/types";
 import { showDialog } from "./shared/Dialog";
 import { AppButton, Card, SectionLabel } from "./shared/ui";
 
-/** `collapsed` shows a one-line summary (used mid-workout) that expands on tap. */
+/** `collapsed` shows a one-line summary that expands on tap. */
 export function ExerciseSuggestions({ collapsed = false }: { collapsed?: boolean }) {
   const [open, setOpen] = useState(false);
   const workouts = useAppStore((s) => s.workouts);

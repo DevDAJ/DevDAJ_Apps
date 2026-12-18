@@ -1,15 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Animated, Text, View } from "react-native";
+import { Animated, Text, TouchableOpacity, View } from "react-native";
 import { colors, radii, spacing } from "../../lib/theme";
 
 interface Toast {
   id: number;
   message: string;
   type: "info" | "success" | "pr" | "error";
+  action?: ToastAction;
+  durationMs: number;
 }
 
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+}
+
+/** How long a toast with an action stays up, so callers can time a deferred commit to it. */
+export const ACTION_TOAST_MS = 5000;
+
 interface ToastContextValue {
-  showToast: (message: string, type?: Toast["type"]) => void;
+  showToast: (message: string, type?: Toast["type"], action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastContextValue>({ showToast: () => {} });
@@ -36,20 +46,26 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const counter = useRef(0);
 
-  const showToast = useCallback((message: string, type: Toast["type"] = "info") => {
-    const id = counter.current++;
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3000);
+  const dismiss = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const showToast = useCallback(
+    (message: string, type: Toast["type"] = "info", action?: ToastAction) => {
+      const id = counter.current++;
+      const durationMs = action ? ACTION_TOAST_MS : 3000;
+      setToasts((prev) => [...prev, { id, message, type, action, durationMs }]);
+      setTimeout(() => dismiss(id), durationMs);
+    },
+    [dismiss],
+  );
 
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
       {/* Toast container */}
       <View
-        pointerEvents="none"
+        pointerEvents="box-none"
         style={{
           position: "absolute",
           top: 60,
@@ -60,14 +76,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         }}
       >
         {toasts.map((toast) => (
-          <ToastItem key={toast.id} toast={toast} />
+          <ToastItem key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
         ))}
       </View>
     </ToastContext.Provider>
   );
 }
 
-function ToastItem({ toast }: { toast: Toast }) {
+function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(-20)).current;
 
@@ -98,16 +114,17 @@ function ToastItem({ toast }: { toast: Toast }) {
           useNativeDriver: true,
         }),
       ]).start();
-    }, 2600);
+    }, toast.durationMs - 400);
 
     return () => clearTimeout(timer);
-  }, [opacity, translateY]);
+  }, [opacity, translateY, toast.durationMs]);
 
   const bgColor = TOAST_COLORS[toast.type];
   const icon = TOAST_ICONS[toast.type];
 
   return (
     <Animated.View
+      pointerEvents={toast.action ? "auto" : "none"}
       style={{
         opacity,
         transform: [{ translateY }],
@@ -131,6 +148,21 @@ function ToastItem({ toast }: { toast: Toast }) {
       <Text style={{ color: colors.text, fontSize: 13, fontWeight: "500", flex: 1 }}>
         {toast.message}
       </Text>
+      {toast.action && (
+        <TouchableOpacity
+          onPress={() => {
+            toast.action?.onPress();
+            onDismiss();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={toast.action.label}
+          style={{ minHeight: 44, minWidth: 44, justifyContent: "center", paddingHorizontal: 8 }}
+        >
+          <Text style={{ color: colors.brand, fontSize: 14, fontWeight: "700" }}>
+            {toast.action.label}
+          </Text>
+        </TouchableOpacity>
+      )}
     </Animated.View>
   );
 }

@@ -26,6 +26,8 @@ export const KEYS = {
   TIME_FORMAT: "fitnexx_time_format",
   // Device-local in-progress workout draft. Never include in backups or peer sync.
   ACTIVE_WORKOUT: "fitnexx_active_workout",
+  // Device-local rest timer (preset and running countdown). Never include in backups or peer sync.
+  REST_TIMER: "fitnexx_rest_timer",
 } as const;
 
 const SCHEMA: Record<string, (v: unknown) => boolean> = {

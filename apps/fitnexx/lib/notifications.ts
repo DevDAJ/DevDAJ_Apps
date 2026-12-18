@@ -1,9 +1,12 @@
 import * as Notifications from "expo-notifications";
 import type { HabitReminders, MetricsReminder, Schedule } from "./types";
 
+/** Ids of the active-workout notifications: no banner while the app is open, kept by rescheduleAll. */
+export const WORKOUT_NOTIFICATION_PREFIX = "workout-";
+
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
+  handleNotification: async (notification) => ({
+    shouldShowBanner: !notification.request.identifier.startsWith(WORKOUT_NOTIFICATION_PREFIX),
     shouldShowList: true,
     shouldPlaySound: false,
     shouldSetBadge: false,
@@ -46,14 +49,19 @@ export interface ReminderState {
 }
 
 /**
- * Cancels every scheduled notification, then re-schedules whatever is
+ * Cancels every scheduled reminder (not the active-workout ones), then re-schedules whatever is
  * currently enabled. Runs synchronously so the store can call it after
  * any settings change.
  */
 export async function rescheduleAll(state: ReminderState): Promise<void> {
   const perms = await Notifications.getPermissionsAsync();
   if (!perms.granted) return;
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  for (const n of scheduled) {
+    if (!n.identifier.startsWith(WORKOUT_NOTIFICATION_PREFIX)) {
+      await Notifications.cancelScheduledNotificationAsync(n.identifier);
+    }
+  }
 
   if (state.metricsReminder?.enabled) {
     const trigger: Trigger =

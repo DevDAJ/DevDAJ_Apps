@@ -1,6 +1,7 @@
 // Must load first: in dev demo mode it namespaces AsyncStorage before anything reads it.
 import "../lib/demo";
-import { Stack, type ErrorBoundaryProps } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { router, Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState } from "react-native";
@@ -24,6 +25,15 @@ export default function RootLayout() {
   useEffect(() => {
     void initTelemetry();
   }, []);
+
+  // Tapping a notification that carries a url (the active workout, rest over) opens that screen.
+  const lastResponse = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const url = lastResponse?.notification.request.content.data?.url;
+    if (typeof url !== "string") return;
+    router.navigate(url);
+    void Notifications.clearLastNotificationResponseAsync();
+  }, [lastResponse]);
 
   useEffect(() => {
     loadAll().then(() => {

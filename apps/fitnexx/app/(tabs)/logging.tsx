@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,8 +11,10 @@ import { ExerciseBlock } from "../../components/logging/ExerciseBlock";
 import { ExercisePicker } from "../../components/logging/ExercisePicker";
 import { REST_PRESETS, RestTimer, useRestTimer } from "../../components/logging/RestTimer";
 import { SessionCard } from "../../components/logging/SessionCard";
+import { SessionTimeFields } from "../../components/logging/SessionTimeFields";
 import { OptionsSheet, SheetChip } from "../../components/logging/SetRow";
 import { TemplatePicker } from "../../components/logging/TemplatePicker";
+import { useDeleteWorkout } from "../../components/logging/useDeleteWorkout";
 import { ScheduleSetup } from "../../components/ScheduleSetup";
 import { showDialog } from "../../components/shared/Dialog";
 import { ExerciseInfoSheet } from "../../components/shared/ExerciseInfoSheet";
@@ -27,6 +29,8 @@ import { isExerciseAvailable } from "../../lib/gyms";
 import { useAppStore } from "../../lib/store";
 import { saveWorkoutAsTemplate } from "../../lib/templates";
 import { plural } from "../../lib/format";
+import { unfinishedSets, withoutEmptySets } from "../../lib/workoutDraft";
+import { clearWorkoutNotification, showWorkoutNotification } from "../../lib/workoutNotification";
 import { colors, fontSizes, spacing } from "../../lib/theme";
 import type {
   ExerciseAsset,
@@ -42,7 +46,7 @@ export default function LoggingScreen() {
   const insets = useSafeAreaInsets();
   const workouts = useAppStore((s) => s.workouts);
   const addWorkout = useAppStore((s) => s.addWorkout);
-  const deleteWorkout = useAppStore((s) => s.deleteWorkout);
+  const deleteWithUndo = useDeleteWorkout();
   const currentGym = useAppStore((s) => s.currentGym);
   const schedule = useAppStore((s) => s.schedule);
   const templates = useAppStore((s) => s.templates);
@@ -93,6 +97,23 @@ export default function LoggingScreen() {
     const draft: WorkoutDraft = { title, exercises, done, startTime, editingWorkout };
     void AsyncStorage.setItem(KEYS.ACTIVE_WORKOUT, JSON.stringify(draft));
   }, [restored, title, exercises, done, startTime, editingWorkout]);
+
+  // Ongoing notification while a new workout is running (not while editing a past one).
+  const inProgress = exercises.length > 0 && !editingWorkout && startTime !== null;
+  useEffect(() => {
+    if (!restored) return;
+    if (inProgress && startTime) void showWorkoutNotification(startTime, restTimer.endsAt);
+    else void clearWorkoutNotification();
+  }, [restored, inProgress, startTime, restTimer.endsAt]);
+
+  // All Workouts opens a session for editing here with ?edit=<id>; runs once per value.
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  useEffect(() => {
+    if (!edit || !restored) return;
+    router.setParams({ edit: undefined });
+    const target = workouts.find((w) => w.id === edit);
+    if (target) editWorkout(target);
+  }, [edit, restored]);
 
   const toggleSetDone = (ei: number, si: number) => {
     const next = !done[ei]?.[si];
@@ -178,17 +199,36 @@ export default function LoggingScreen() {
     return exercises.reduce((a, ex) => a + ex.sets.reduce((b, s) => b + s.weight * s.reps, 0), 0);
   };
 
-  const saveWorkout = async () => {
+  const finishWorkout = () => {
     if (exercises.length === 0) {
       showDialog("Empty Workout", "Add at least one exercise.");
       return;
     }
+    const { empty, unticked } = unfinishedSets(exercises, done);
+    if (empty === 0 && unticked === 0) {
+      void saveWorkout();
+      return;
+    }
+    const parts = [
+      empty > 0 && `${plural(empty, "empty set")} will be left out`,
+      unticked > 0 && `${plural(unticked, "set")} not ticked off`,
+    ].filter(Boolean);
+    showDialog(editingWorkout ? "Save changes?" : "Finish workout?", `${parts.join(", ")}.`, [
+      { text: "Keep going", style: "cancel" },
+      { text: editingWorkout ? "Save anyway" : "Finish anyway", onPress: () => void saveWorkout() },
+    ]);
+  };
 
+  const saveWorkout = async () => {
     // Copies, so the PR loop below never mutates React state; old PR flags are recomputed.
-    const savedExercises = exercises.map((e) => ({
+    const savedExercises = withoutEmptySets(exercises).map((e) => ({
       ...e,
       sets: e.sets.map(({ isPr: _isPr, prTypes: _prTypes, ...s }) => s),
     }));
+    if (savedExercises.length === 0) {
+      showDialog("Nothing to save", "Log reps or time for at least one set.");
+      return;
+    }
     const workout: Workout = editingWorkout
       ? {
           ...editingWorkout,
@@ -260,18 +300,10 @@ export default function LoggingScreen() {
     setView("log");
   };
 
-  const confirmDelete = (w: Workout) =>
-    showDialog("Delete workout?", `"${w.title}" will be removed permanently.`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          if (editingWorkout?.id === w.id) resetWorkout();
-          void deleteWorkout(w.id).then(() => toast.showToast("Workout deleted", "success"));
-        },
-      },
-    ]);
+  const deleteSession = (w: Workout) => {
+    if (editingWorkout?.id === w.id) resetWorkout();
+    deleteWithUndo(w);
+  };
 
   const saveAsTemplate = async () => {
     if (exercises.length === 0) {
@@ -352,7 +384,7 @@ export default function LoggingScreen() {
                     onToggle={() => setExpandedId(isExpanded ? null : workout.id)}
                     onExercisePress={(name) => router.push(`/exercise/${encodeURIComponent(name)}`)}
                     onEdit={() => editWorkout(workout)}
-                    onDelete={() => confirmDelete(workout)}
+                    onDelete={() => deleteSession(workout)}
                   />
                 );
               })}
@@ -382,7 +414,7 @@ export default function LoggingScreen() {
               </View>
             )}
 
-            <ExerciseSuggestions collapsed={exercises.length > 0} />
+            <ExerciseSuggestions collapsed />
 
             <TodaySchedule
               onStartTemplate={handleTemplateSelect}
@@ -447,6 +479,7 @@ export default function LoggingScreen() {
                       padding: 0,
                     }}
                   />
+                  {inProgress && startTime && <ElapsedTime since={startTime} />}
                   <TouchableOpacity
                     onPress={() => setShowOptions(true)}
                     accessibilityRole="button"
@@ -461,6 +494,14 @@ export default function LoggingScreen() {
                     <Ionicons name="ellipsis-horizontal" size={24} color={colors.textSecondary} />
                   </TouchableOpacity>
                 </View>
+
+                {editingWorkout && (
+                  <SessionTimeFields
+                    key={editingWorkout.id}
+                    workout={editingWorkout}
+                    onChange={(updates) => setEditingWorkout((w) => (w ? { ...w, ...updates } : w))}
+                  />
+                )}
 
                 {exercises.map((entry, i) => {
                   if (entry.kind === "cardio") {
@@ -577,7 +618,7 @@ export default function LoggingScreen() {
               backgroundColor: colors.background,
             }}
           >
-            <AppButton onPress={saveWorkout} style={{ minHeight: 56 }}>
+            <AppButton onPress={finishWorkout} style={{ minHeight: 56 }}>
               <View style={{ alignItems: "center" }}>
                 <Text style={{ color: colors.onBrand, fontSize: 17, fontWeight: "800" }}>
                   {editingWorkout ? "Save changes" : "Finish workout"}
@@ -592,6 +633,33 @@ export default function LoggingScreen() {
         </>
       )}
     </View>
+  );
+}
+
+/** Time since the workout started, ticking every second. */
+function ElapsedTime({ since }: { since: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const total = Math.max(0, Math.floor((now - since) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, "0");
+  const text = h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  return (
+    <Text
+      accessibilityLabel={`Workout time ${text}`}
+      style={{
+        color: colors.textSecondary,
+        fontSize: fontSizes.md,
+        fontWeight: "700",
+        fontVariant: ["tabular-nums"],
+      }}
+    >
+      {text}
+    </Text>
   );
 }
 

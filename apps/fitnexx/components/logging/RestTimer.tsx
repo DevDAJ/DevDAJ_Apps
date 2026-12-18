@@ -1,5 +1,7 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
+import { KEYS } from "../../lib/backupSchema";
 import { Text, View } from "react-native";
 import { colors, fontSizes, spacing } from "../../lib/theme";
 import { AppButton } from "../shared/ui";
@@ -12,6 +14,32 @@ export function useRestTimer() {
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [total, setTotal] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+  const [restored, setRestored] = useState(false);
+
+  // Restores the preset and any countdown still running, so closing the app does not reset rest.
+  useEffect(() => {
+    AsyncStorage.getItem(KEYS.REST_TIMER)
+      .then((raw) => {
+        if (!raw) return;
+        const saved = JSON.parse(raw) as {
+          duration?: number;
+          endsAt?: number | null;
+          total?: number;
+        };
+        if (typeof saved.duration === "number") setDuration(saved.duration);
+        if (typeof saved.endsAt === "number" && saved.endsAt > Date.now()) {
+          setEndsAt(saved.endsAt);
+          setTotal(saved.total ?? 0);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setRestored(true));
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    void AsyncStorage.setItem(KEYS.REST_TIMER, JSON.stringify({ duration, endsAt, total }));
+  }, [restored, duration, endsAt, total]);
 
   useEffect(() => {
     if (endsAt === null) return;
@@ -29,6 +57,7 @@ export function useRestTimer() {
   return {
     remaining: endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000)),
     running: endsAt !== null,
+    endsAt,
     duration,
     total,
     setDuration,

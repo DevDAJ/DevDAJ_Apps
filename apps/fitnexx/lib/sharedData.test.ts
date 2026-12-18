@@ -656,6 +656,16 @@ describe("public change notifications", () => {
     expect(changes).toEqual([{ weightDays: [dayKey(new Date(metrics.date))] }]);
   });
 
+  test("deleteBodyMetrics removes only that day and reports it", async () => {
+    const { data, changes } = await tracked();
+    const other = { ...metrics, date: "2026-11-10T08:00:00.000Z", weight: 80 };
+    await data.saveBodyMetrics(metrics);
+    await data.saveBodyMetrics(other);
+    await data.deleteBodyMetrics(metrics.date);
+    expect(await data.getBodyMetrics()).toEqual([other]);
+    expect(changes.at(-1)).toEqual({ weightDays: [dayKey(new Date(metrics.date))] });
+  });
+
   test("replaceAll reports a full rebuild", async () => {
     const { data, changes } = await tracked();
     await data.replaceAll({

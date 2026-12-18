@@ -76,6 +76,7 @@ export default function SettingsScreen() {
   const setWeightUnit = useAppStore((s) => s.setWeightUnit);
   const timeFormat = useAppStore((s) => s.timeFormat);
   const bodyMetrics = useAppStore((s) => s.bodyMetrics);
+  const deleteBodyMetrics = useAppStore((s) => s.deleteBodyMetrics);
   const addBodyMetrics = useAppStore((s) => s.addBodyMetrics);
   const metricsReminder = useAppStore((s) => s.metricsReminder);
   const setMetricsReminder = useAppStore((s) => s.setMetricsReminder);
@@ -449,34 +450,59 @@ export default function SettingsScreen() {
                 <LineChart data={weightSeries} color={colors.success} width={300} height={80} />
               </View>
             )}
-            {bodyMetrics.slice(0, 6).map((m, i) => (
-              <View
-                key={`${m.date}-${i}`}
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  paddingVertical: 6,
-                  borderTopWidth: i > 0 ? 1 : 0,
-                  borderTopColor: colors.border,
-                }}
-              >
-                <Text
+            {bodyMetrics.slice(0, 6).map((m, i) => {
+              const weightLabel = fmtWeight(m.weight, isLbs);
+              const dateLabel = new Date(m.date).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+              });
+              return (
+                <View
+                  key={`${m.date}-${i}`}
                   style={{
-                    color: colors.text,
-                    fontSize: 14,
-                    fontWeight: "600",
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    paddingVertical: 6,
+                    borderTopWidth: i > 0 ? 1 : 0,
+                    borderTopColor: colors.border,
                   }}
                 >
-                  {fmtWeight(m.weight, isLbs)}
-                </Text>
-                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                  {new Date(m.date).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                  })}
-                </Text>
-              </View>
-            ))}
+                  <Text
+                    style={{
+                      color: colors.text,
+                      fontSize: 14,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {weightLabel}
+                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>{dateLabel}</Text>
+                    <TouchableOpacity
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete weight entry from ${dateLabel}`}
+                      onPress={() =>
+                        Alert.alert(
+                          "Delete entry?",
+                          `Remove ${weightLabel} from ${dateLabel}? This cannot be undone.`,
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Delete",
+                              style: "destructive",
+                              onPress: () => void deleteBodyMetrics(m.date),
+                            },
+                          ],
+                        )
+                      }
+                    >
+                      <Text style={{ color: colors.textMuted, fontSize: 14 }}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
           </>
         )}
       </Card>

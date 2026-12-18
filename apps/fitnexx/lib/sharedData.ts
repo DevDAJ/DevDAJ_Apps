@@ -689,6 +689,11 @@ export function createSharedData(getWriter: GetWriter, onChange?: (change: Publi
         (tx) => writeBodyMetrics(tx, metrics),
         () => ({ weightDays: [dayKey(new Date(metrics.date))] }),
       ),
+    deleteBodyMetrics: (date: string) =>
+      write(
+        (tx) => tx.write("body_metrics", [{ kind: "delete", row: date }]),
+        () => ({ weightDays: [dayKey(new Date(date))] }),
+      ),
 
     getWaterLog: () =>
       read(async (db) => {

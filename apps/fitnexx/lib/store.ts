@@ -54,6 +54,7 @@ interface AppState {
   addMealTemplate: (template: MealTemplate) => Promise<void>;
   deleteMealTemplate: (id: string) => Promise<void>;
   addBodyMetrics: (metrics: BodyMetrics) => Promise<void>;
+  deleteBodyMetrics: (date: string) => Promise<void>;
   setMetricsReminder: (reminder: MetricsReminder) => Promise<void>;
   setDailyCalorieGoal: (goal: number | null) => Promise<void>;
   addWater: (ml: number) => Promise<void>;
@@ -239,6 +240,12 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   addBodyMetrics: async (metrics) => {
     await storage.saveBodyMetrics(metrics);
+    const bodyMetrics = await storage.getBodyMetrics();
+    set({ bodyMetrics });
+  },
+
+  deleteBodyMetrics: async (date) => {
+    await storage.deleteBodyMetrics(date);
     const bodyMetrics = await storage.getBodyMetrics();
     set({ bodyMetrics });
   },

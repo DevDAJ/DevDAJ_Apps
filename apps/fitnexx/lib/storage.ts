@@ -273,6 +273,9 @@ export const storage = {
 
   getBodyMetrics: (): Promise<BodyMetrics[]> => sharedData.getBodyMetrics(),
   saveBodyMetrics: (metrics: BodyMetrics): Promise<void> => sharedData.saveBodyMetrics(metrics),
+  deleteBodyMetrics: async (date: string): Promise<void> => {
+    await sharedData.deleteBodyMetrics(date);
+  },
 
   async getGyms(): Promise<Gym[]> {
     const raw = await AsyncStorage.getItem(KEYS.GYMS);

@@ -60,16 +60,29 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
         <div className={cn("mt-8 grid grid-cols-1 bg-background lg:grid-cols-12", frame)}>
           <div className="relative border-foreground/85 p-6 sm:p-10 lg:col-span-7 lg:border-r-2">
             <Ticks />
-            <span
-              className={cn(
-                label,
-                "inline-flex h-7 items-center gap-2 border-2 px-2.5",
-                running ? "border-brand text-brand" : "border-foreground/50 text-muted-foreground",
+            <div className="flex items-center gap-4">
+              {app.logo && (
+                <img
+                  src={app.logo.src}
+                  alt={app.logo.alt}
+                  width={64}
+                  height={64}
+                  className="size-16 shrink-0"
+                />
               )}
-            >
-              <span aria-hidden className={cn("size-2", running ? "bg-brand" : "hazard")} />
-              {SERVICE[app.status].label}
-            </span>
+              <span
+                className={cn(
+                  label,
+                  "inline-flex h-7 items-center gap-2 border-2 px-2.5",
+                  running
+                    ? "border-brand text-brand"
+                    : "border-foreground/50 text-muted-foreground",
+                )}
+              >
+                <span aria-hidden className={cn("size-2", running ? "bg-brand" : "hazard")} />
+                {SERVICE[app.status].label}
+              </span>
+            </div>
             <h1 className="mt-6 font-display text-[clamp(5rem,15vw,11rem)] leading-[0.8] font-black tracking-[-0.01em] uppercase">
               {app.name}
             </h1>

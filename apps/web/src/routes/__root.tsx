@@ -10,11 +10,15 @@ import {
 import { Menu, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { auth, callbackUrl, openAuthUrl } from "../lib/auth";
+import { SITE_URL, siteUrl } from "../lib/site";
 import appCss from "../app.css?url";
 import { APPS, findApp } from "../catalog";
 import { LINE_INK } from "../components/transit/lines";
 import { Wordmark } from "../components/transit/Wordmark";
 import legacyCss from "../styles.css?url";
+
+const DESCRIPTION =
+  "Small, private apps: your data stays on your phone. Fitness, finance and pantry.";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -22,14 +26,20 @@ export const Route = createRootRoute({
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Apps by DevDAJ" },
-      {
-        name: "description",
-        content: "Small, private apps: your data stays on your phone. Fitness, finance and pantry.",
-      },
+      { name: "description", content: DESCRIPTION },
+      { name: "theme-color", content: "#fbfbfc" },
+      { property: "og:site_name", content: "Apps by DevDAJ" },
+      { property: "og:type", content: "website" },
+      { property: "og:title", content: "Apps by DevDAJ" },
+      { property: "og:description", content: DESCRIPTION },
+      { name: "twitter:card", content: "summary" },
+      ...(SITE_URL ? [{ property: "og:url", content: siteUrl("/") }] : []),
     ],
     links: [
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "stylesheet", href: appCss },
       { rel: "stylesheet", href: legacyCss },
+      ...(SITE_URL ? [{ rel: "canonical", href: siteUrl("/") }] : []),
     ],
   }),
   component: Root,
@@ -101,6 +111,12 @@ function Shell({ children }: { children: ReactNode }) {
   );
   return (
     <div data-app={theme} className="flex min-h-svh flex-col bg-background text-foreground">
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-background"
+      >
+        Skip to content
+      </a>
       <header className="sticky top-0 z-30 border-b border-border/70 bg-background/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex h-16 max-w-[80rem] items-center gap-6 px-4 sm:px-8">
           <Link to="/" className="text-foreground no-underline" aria-label="Apps by DevDAJ, home">
@@ -144,7 +160,9 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <div className="flex-1">{children}</div>
+      <div id="content" tabIndex={-1} className="flex-1 outline-none">
+        {children}
+      </div>
       <footer className="border-t border-border bg-surface/60">
         <div className="mx-auto grid max-w-[80rem] gap-10 px-4 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="max-w-sm">

@@ -33,6 +33,10 @@ export interface AppEntry {
   };
   /** Installable web app (PWA), same account as the phone app. */
   webApp?: { url: string };
+  /** App logo served from apps/web/public, shown on its page. */
+  logo?: { src: string; alt: string };
+  /** Square image for link previews (Open Graph), served from apps/web/public. */
+  shareImage?: string;
   highlights: string[];
   line: LineColor;
   /** Short station names for the network map: what this line carries. */
@@ -51,9 +55,10 @@ export const APPS: readonly AppEntry[] = [
       "Log workouts and meals, see muscle-level progress, and get exercise suggestions that match the equipment at the gym you are standing in.",
     status: "beta",
     bundleId: bundleId("fitnexx"),
-    stores: {
-      googlePlay: { url: `https://play.google.com/store/apps/details?id=${bundleId("fitnexx")}` },
-    },
+    // The Play listing is not public yet (404); add googlePlay back when it is.
+    stores: {},
+    logo: { src: "/apps/fitnexx/logo.png", alt: "Fitnexx logo" },
+    shareImage: "/apps/fitnexx/icon.png",
     highlights: [
       "Workout and meal logging that works offline",
       "Muscle analysis, PRs, plateaus and injury-risk hints",

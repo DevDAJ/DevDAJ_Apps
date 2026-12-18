@@ -245,11 +245,13 @@ the document vault's travel and expiry checks.
 8. Local notifications from the recurrence engine.
 9. "Your data" screen and encrypted export on the shared logic.
 
-### 4. Ledger: finance tracker (new)
+### 4. Ledger: finance tracker (in progress)
 
 Transactions, budgets, Malaysian tax relief tracking and a year-end export,
 with transactions captured from bank and wallet notifications on Android.
 Targeted around the end of September; the largest app in the plan.
+
+**Decision (2026-12-11):** Ledger starts ahead of Garage and sync steps 10 and 11. Its early steps (spike, scaffold, accounts, transactions) need neither.
 
 **Decisions (2026-11-28):** named Ledger (`tech.devdaj.app.ledger`);
 multi-currency from the start (each account has a currency, totals convert to
@@ -295,7 +297,9 @@ grocery spend, imported as transactions that point back to their source.
 1. Spike first, as the riskiest piece: an app-local Expo native module with a
    `NotificationListenerService`, an app allowlist and passcode discard,
    proving capture works on a real device. Confirm the current Google Play
-   policy for notification access before going further.
+   policy for notification access before going further. (Built in
+   `apps/ledger/modules/notification-capture`; waiting on the real-device
+   checklist in `apps/ledger/README.md` and the Play policy check.)
 2. App scaffold with `@devdaj/app-data`, schema, `public_v1_*` views, change
    log, signed-out by default.
 3. Accounts (each with a currency) and manual transactions with all six

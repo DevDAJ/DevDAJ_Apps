@@ -60,7 +60,8 @@ ones you need. Each app keeps its own SQLite database in a shared, key-encrypted
 
 ## Evidence on Hand
 
-None yet: no logo, app screenshots, testimonials, user numbers, or press. Never fabricate any.
+Fitnexx: its logo and real app screenshots (demo data) in `public/apps/fitnexx/`. No
+testimonials, user numbers, or press. Never fabricate any.
 Illustrative app UI or data must be labelled as illustrative until real screenshots exist.
 
 ## Product Principles

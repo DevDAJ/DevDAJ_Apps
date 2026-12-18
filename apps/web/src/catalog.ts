@@ -37,6 +37,8 @@ export interface AppEntry {
   logo?: { src: string; alt: string };
   /** Square image for link previews (Open Graph), served from apps/web/public. */
   shareImage?: string;
+  /** Real in-app screenshots (360x768), served from apps/web/public. */
+  screenshots?: { src: string; caption: string }[];
   highlights: string[];
   line: LineColor;
   /** Short station names for the network map: what this line carries. */
@@ -59,6 +61,14 @@ export const APPS: readonly AppEntry[] = [
     stores: {},
     logo: { src: "/apps/fitnexx/logo.png", alt: "Fitnexx logo" },
     shareImage: "/apps/fitnexx/icon.png",
+    // Same images as apps/fitnexx/docs/screenshots (Android dev build, demo data).
+    screenshots: [
+      { src: "/apps/fitnexx/screenshots/dashboard.jpg", caption: "Dashboard" },
+      { src: "/apps/fitnexx/screenshots/workout-logging.jpg", caption: "Workout logging" },
+      { src: "/apps/fitnexx/screenshots/workout-history.jpg", caption: "Workout history" },
+      { src: "/apps/fitnexx/screenshots/meals.jpg", caption: "Meals" },
+      { src: "/apps/fitnexx/screenshots/muscles.jpg", caption: "Muscles" },
+    ],
     highlights: [
       "Workout and meal logging that works offline",
       "Muscle analysis, PRs, plateaus and injury-risk hints",

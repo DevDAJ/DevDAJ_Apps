@@ -142,6 +142,38 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
         </div>
       </section>
 
+      {/* Screenshots: a row of framed phone screens, swiped sideways on small screens. */}
+      {app.screenshots && (
+        <section className="mx-auto max-w-[80rem] px-4 pt-24 sm:px-8">
+          <h2 className={heading}>Inside the app</h2>
+          <p className="mt-3 max-w-[56ch] text-lg text-muted-foreground">
+            Real screens from the Android app, filled with generated demo data.
+          </p>
+          <ul className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0">
+            {app.screenshots.map((shot) => (
+              <li
+                key={shot.src}
+                className="w-[62vw] max-w-64 shrink-0 snap-start lg:w-auto lg:max-w-none"
+              >
+                <figure className={cn("bg-background", frame)}>
+                  <img
+                    src={shot.src}
+                    alt={`${app.name} ${shot.caption.toLowerCase()} screen`}
+                    width={360}
+                    height={768}
+                    loading="lazy"
+                    className="block h-auto w-full"
+                  />
+                  <figcaption className={cn(label, "border-t-2 border-foreground/85 px-4 py-3")}>
+                    {shot.caption}
+                  </figcaption>
+                </figure>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Highlights: three cells welded side by side. */}
       <section className="mx-auto max-w-[80rem] px-4 pt-24 sm:px-8">
         <h2 className={heading}>Built for the gym floor</h2>

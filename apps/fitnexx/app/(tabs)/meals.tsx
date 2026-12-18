@@ -20,7 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../components/auth/AuthProvider";
 import { SegmentedControl } from "../../components/shared/SegmentedControl";
-import { AppButton, ScreenTitle } from "../../components/shared/ui";
+import { AppButton, EmptyState, ScreenTitle } from "../../components/shared/ui";
 import { calcTDEE } from "../../lib/bodyMetrics";
 import {
   analyzeFoodPhotoOnServer,
@@ -102,13 +102,7 @@ function SwipeableRow({
         }).start(() => {
           if (!fullSwipe) return;
           onDelete();
-          setTimeout(() => {
-            Animated.spring(translateX, {
-              toValue: -REVEAL_WIDTH,
-              useNativeDriver: true,
-              bounciness: 0,
-            }).start();
-          }, 300);
+          setTimeout(close, 300);
         });
       },
     }),
@@ -152,7 +146,11 @@ function SwipeableRow({
           </Text>
         </TouchableOpacity>
       </View>
-      <Animated.View {...panResponder.panHandlers} style={{ transform: [{ translateX }] }}>
+      {/* Opaque so the delete layer stays hidden behind transparent-styled rows. */}
+      <Animated.View
+        {...panResponder.panHandlers}
+        style={{ backgroundColor: colors.background, transform: [{ translateX }] }}
+      >
         <TouchableOpacity
           onPress={() => {
             close();
@@ -280,6 +278,7 @@ export default function MealsScreen() {
       .map(([key, list]) => ({
         date: new Date(`${key}T12:00:00`),
         meals: list,
+        calories: list.reduce((s, m) => s + m.calories, 0),
       }));
   }, [meals]);
 
@@ -1271,128 +1270,112 @@ export default function MealsScreen() {
                 ))}
               </>
             )}
-
-            {/* Meal history */}
           </>
+        ) : groupedDays.length === 0 ? (
+          <EmptyState title="No meals logged yet" description="Meals you log will show up here." />
         ) : (
-          groupedDays.length > 0 && (
-            <>
-              <Text
-                style={{
-                  color: colors.textMuted,
-                  fontSize: 12,
-                  fontWeight: "600",
-                  textTransform: "uppercase",
-                  letterSpacing: 0.5,
-                  marginTop: 4,
-                }}
-              >
-                History
-              </Text>
-              <Text
-                style={{
-                  color: colors.textSecondary,
-                  fontSize: 12,
-                  marginBottom: 6,
-                }}
-              >
-                Swipe left to reveal Delete; swipe all the way to delete.
-              </Text>
-              {groupedDays.map((day) => (
-                <View key={dayKey(day.date)}>
-                  <Text
-                    style={{
-                      color: colors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: "700",
-                      marginBottom: 6,
-                      marginTop: 4,
-                    }}
-                  >
+          <>
+            <Text
+              style={{
+                color: colors.textSecondary,
+                fontSize: 12,
+                marginBottom: 6,
+              }}
+            >
+              Swipe left to reveal Delete; swipe all the way to delete.
+            </Text>
+            {groupedDays.map((day) => (
+              <View key={dayKey(day.date)}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "baseline",
+                    marginBottom: 6,
+                    marginTop: 4,
+                  }}
+                >
+                  <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>
                     {dayLabel(day.date)}
                   </Text>
-                  <View style={{ gap: 6 }}>
-                    {day.meals.map((m) => (
-                      <SwipeableRow
-                        key={m.id}
-                        onDelete={() => confirmDeleteMeal(m)}
-                        onPress={() => openEdit(m)}
-                        style={{
-                          backgroundColor: colors.transparent,
-                          borderRadius: 10,
-                          padding: 12,
-                          borderWidth: 1,
-                          borderColor: colors.border,
-                          flexDirection: "row",
-                          gap: 12,
-                          alignItems: "center",
-                        }}
-                      >
-                        {m.imageUri ? (
-                          <Image
-                            source={{ uri: m.imageUri }}
-                            style={{ width: 40, height: 40, borderRadius: 8 }}
-                          />
-                        ) : (
-                          <View
-                            style={{
-                              width: 40,
-                              height: 40,
-                              borderRadius: 8,
-                              backgroundColor: colors.surfaceRaised,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Text style={{ color: colors.textMuted, fontSize: 16 }}>+</Text>
-                          </View>
-                        )}
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={{
-                              color: colors.text,
-                              fontSize: 14,
-                              fontWeight: "600",
-                            }}
-                          >
-                            {m.name}
-                          </Text>
-                          <Text
-                            style={{
-                              color: colors.textSecondary,
-                              fontSize: 12,
-                            }}
-                          >
-                            {formatMacros(m)}
-                          </Text>
-                        </View>
-                        <View style={{ alignItems: "flex-end" }}>
-                          <Text
-                            style={{
-                              color: colors.text,
-                              fontSize: 16,
-                              fontWeight: "700",
-                            }}
-                          >
-                            {m.calories}
-                          </Text>
-                          <Text
-                            style={{
-                              color: colors.brand,
-                              fontSize: 12,
-                              fontWeight: "600",
-                            }}
-                          >
-                            tap to edit
-                          </Text>
-                        </View>
-                      </SwipeableRow>
-                    ))}
-                  </View>
+                  <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "600" }}>
+                    {day.calories.toLocaleString()} kcal
+                  </Text>
                 </View>
-              ))}
-            </>
-          )
+                <View style={{ gap: 6 }}>
+                  {day.meals.map((m) => (
+                    <SwipeableRow
+                      key={m.id}
+                      onDelete={() => confirmDeleteMeal(m)}
+                      onPress={() => openEdit(m)}
+                      style={{
+                        backgroundColor: colors.transparent,
+                        borderRadius: 10,
+                        padding: 12,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        flexDirection: "row",
+                        gap: 12,
+                        alignItems: "center",
+                      }}
+                    >
+                      {m.imageUri ? (
+                        <Image
+                          source={{ uri: m.imageUri }}
+                          style={{ width: 40, height: 40, borderRadius: 8 }}
+                        />
+                      ) : (
+                        <View
+                          style={{
+                            width: 40,
+                            height: 40,
+                            borderRadius: 8,
+                            backgroundColor: colors.surfaceRaised,
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <Text style={{ color: colors.textMuted, fontSize: 16 }}>+</Text>
+                        </View>
+                      )}
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: colors.text,
+                            fontSize: 14,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {m.name}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: colors.textSecondary,
+                            fontSize: 12,
+                          }}
+                        >
+                          {formatMacros(m)}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: "flex-end" }}>
+                        <Text
+                          style={{
+                            color: colors.text,
+                            fontSize: 16,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {m.calories} kcal
+                        </Text>
+                      </View>
+                    </SwipeableRow>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </>
         )}
       </ScrollView>
 

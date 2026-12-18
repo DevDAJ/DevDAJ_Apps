@@ -76,7 +76,10 @@ export function TodaySchedule({ onStartTemplate }: Props) {
           marginTop: spacing.xs,
         }}
       >
-        {schedule.name} {template ? `(${template.exercises.length} exercises)` : ""}
+        {schedule.name}{" "}
+        {template
+          ? `(${template.exercises.length} ${template.exercises.length === 1 ? "exercise" : "exercises"})`
+          : ""}
       </Text>
       {template && (
         <AppButton onPress={() => onStartTemplate(template)} style={{ marginTop: spacing.md }}>

@@ -11,6 +11,7 @@ import { NutritionRecapCard } from "../../components/dashboard/NutritionRecapCar
 import { PlateauCard } from "../../components/dashboard/PlateauCard";
 import PrTrendCard from "../../components/dashboard/PrTrendCard";
 import { StreakCard } from "../../components/dashboard/StreakCard";
+import { TodayCard } from "../../components/dashboard/TodayCard";
 import StrengthBalanceCard from "../../components/dashboard/StrengthBalanceCard";
 import TopExercisesCard from "../../components/dashboard/TopExercisesCard";
 import TrainingTimelineCard from "../../components/dashboard/TrainingTimelineCard";
@@ -18,7 +19,7 @@ import VolumeDensityCard from "../../components/dashboard/VolumeDensityCard";
 import { WaterCard } from "../../components/dashboard/WaterCard";
 import WeeklyRhythmCard from "../../components/dashboard/WeeklyRhythmCard";
 import { WeeklySetsChart } from "../../components/dashboard/WeeklySetsChart";
-import { ScreenTitle, SectionLabel } from "../../components/shared/ui";
+import { Card, EmptyState, ScreenTitle, SectionLabel } from "../../components/shared/ui";
 import { MUSCLE_COLORS } from "../../constants/muscles";
 import { computeInjuryRisk } from "../../lib/analysis/injuryRisk";
 import { computeIntensityEvolution } from "../../lib/analysis/intensityEvolution";
@@ -39,12 +40,15 @@ import { colors, spacing } from "../../lib/theme";
 import type { DailySummary } from "../../lib/types";
 
 const WINDOW_DAYS = 90;
+// Below this many strength workouts the charts are empty, so one hint replaces them.
+const ANALYTICS_MIN_WORKOUTS = 3;
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const workouts = useAppStore((s) => s.workouts);
   const strengthWorkouts = useMemo(() => withoutCardio(workouts), [workouts]);
   const weightUnit = useAppStore((s) => s.weightUnit);
+  const hasMeals = useAppStore((s) => s.meals.length > 0);
   const weeklySetsData = useAppStore((s) => s.weeklySetsData);
   const setWeeklySetsData = useAppStore((s) => s.setWeeklySetsData);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,6 +99,8 @@ export default function DashboardScreen() {
   const dailySummaries = buildDailySummaries(workouts);
 
   const prSpark = getPrSparkline(strengthWorkouts);
+  const strengthCount = strengthWorkouts.filter((w) => w.exercises.length > 0).length;
+  const workoutsToGo = ANALYTICS_MIN_WORKOUTS - strengthCount;
   const volSpark = getVolumeSparkline(strengthWorkouts);
 
   return (
@@ -110,65 +116,74 @@ export default function DashboardScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
       }
     >
-      <ScreenTitle>Dashboard</ScreenTitle>
-
-      {/* KPI Row */}
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <KpiCard
-          title="PRs"
-          value={`${prCount30d}`}
-          subtitle="last 30 days"
-          delta={calcDelta(prCount30d, prCountPrev)}
-          sparkData={prSpark}
-          color={colors.warning}
-        />
-        <KpiCard
-          title="Volume"
-          value={formatVolume(volume30d)}
-          subtitle="last 30 days"
-          delta={calcDelta(volume30d, volumePrev)}
-          sparkData={volSpark}
-          color={colors.brand}
-        />
-      </View>
-      <KpiCard
-        title="Weekly Sets"
-        value={avgWeeklySets.toFixed(1)}
-        subtitle="avg sets / muscle / week"
-        delta={{ value: 0, direction: "same" }}
-        color={colors.brand}
-      />
-
-      <SectionLabel style={{ marginTop: spacing.sm }}>Today</SectionLabel>
+      <ScreenTitle>Today</ScreenTitle>
+      <TodayCard />
       <WaterCard />
-
       <StreakCard />
-      <NutritionRecapCard />
+      {hasMeals && <NutritionRecapCard />}
 
-      <SectionLabel style={{ marginTop: spacing.md }}>Training analytics</SectionLabel>
-      <PrTrendCard data={prTrendData} />
-      <VolumeDensityCard data={volumeDensityData} />
-      <MuscleTrendCard data={muscleTrendData} muscleColors={MUSCLE_COLORS} />
-      <StrengthBalanceCard findings={balanceFindings} />
-      <WeeklySetsChart data={weeklySetsData} />
-      <IntensityEvolutionCard data={intensityData} />
-      <WeeklyRhythmCard data={rhythmData} />
-      <TopExercisesCard data={topExercises} />
-      <PlateauCard plateaus={plateaus} />
-      <InjuryRiskCard
-        score={injuryRisk.score}
-        factors={injuryRisk.factors}
-        riskLevel={injuryRisk.riskLevel}
-      />
-      <TrainingTimelineCard
-        tier={timeline.tier.name}
-        tierIndex={timeline.tierIndex}
-        lifetimeSets={timeline.lifetimeSets}
-        progressToNext={timeline.progressToNext}
-        nextTier={timeline.nextTier?.name ?? null}
-        weeksToNext={timeline.weeksToNext}
-      />
-      <ActivityHeatmap dailySummaries={dailySummaries} />
+      {workoutsToGo > 0 ? (
+        <Card>
+          <EmptyState
+            title="Training insights"
+            description={`Log ${workoutsToGo} more strength ${workoutsToGo === 1 ? "workout" : "workouts"} to see PRs, volume and muscle trends.`}
+          />
+        </Card>
+      ) : (
+        <>
+          <SectionLabel style={{ marginTop: spacing.md }}>Progress</SectionLabel>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <KpiCard
+              title="PRs"
+              value={`${prCount30d}`}
+              subtitle="last 30 days"
+              delta={calcDelta(prCount30d, prCountPrev)}
+              sparkData={prSpark}
+              color={colors.warning}
+            />
+            <KpiCard
+              title="Volume"
+              value={formatVolume(volume30d)}
+              subtitle="last 30 days"
+              delta={calcDelta(volume30d, volumePrev)}
+              sparkData={volSpark}
+              color={colors.brand}
+            />
+          </View>
+          <KpiCard
+            title="Weekly Sets"
+            value={avgWeeklySets.toFixed(1)}
+            subtitle="sets per muscle each week"
+            delta={{ value: 0, direction: "same" }}
+            color={colors.brand}
+          />
+
+          <SectionLabel style={{ marginTop: spacing.md }}>Training analytics</SectionLabel>
+          <PrTrendCard data={prTrendData} />
+          <VolumeDensityCard data={volumeDensityData} />
+          <MuscleTrendCard data={muscleTrendData} muscleColors={MUSCLE_COLORS} />
+          <StrengthBalanceCard findings={balanceFindings} />
+          <WeeklySetsChart data={weeklySetsData} />
+          <IntensityEvolutionCard data={intensityData} />
+          <WeeklyRhythmCard data={rhythmData} />
+          <TopExercisesCard data={topExercises} />
+          <PlateauCard plateaus={plateaus} />
+          <InjuryRiskCard
+            score={injuryRisk.score}
+            factors={injuryRisk.factors}
+            riskLevel={injuryRisk.riskLevel}
+          />
+          <TrainingTimelineCard
+            tier={timeline.tier.name}
+            tierIndex={timeline.tierIndex}
+            lifetimeSets={timeline.lifetimeSets}
+            progressToNext={timeline.progressToNext}
+            nextTier={timeline.nextTier?.name ?? null}
+            weeksToNext={timeline.weeksToNext}
+          />
+          <ActivityHeatmap dailySummaries={dailySummaries} />
+        </>
+      )}
     </ScrollView>
   );
 }

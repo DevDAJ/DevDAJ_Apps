@@ -201,6 +201,9 @@
       },
     },
   },
+  "trustedDependencies": [
+    "react-native-libsodium",
+  ],
   "overrides": {
     "vite": "catalog:",
   },

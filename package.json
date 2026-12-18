@@ -35,5 +35,8 @@
   "catalog": {
     "vite": "npm:@voidzero-dev/vite-plus-core@1.6.0",
     "vite-plus": "1.6.0"
-  }
+  },
+  "trustedDependencies": [
+    "react-native-libsodium"
+  ]
 }

@@ -28,6 +28,18 @@ Apply the shared schema migrations from [`packages/db`](../../packages/db)
 
 Add an app by adding it to `src/catalog.ts` (its store ids drive the metrics sync too).
 
+The Fitnexx page shows the app's screenshots in the site's current mode:
+
+<p>
+  <picture><source media="(prefers-color-scheme: light)" srcset="public/apps/fitnexx/screenshots/dashboard-light.jpg"><img src="public/apps/fitnexx/screenshots/dashboard.jpg" alt="Dashboard" width="120"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="public/apps/fitnexx/screenshots/workout-logging-light.jpg"><img src="public/apps/fitnexx/screenshots/workout-logging.jpg" alt="Workout logging" width="120"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="public/apps/fitnexx/screenshots/workout-history-light.jpg"><img src="public/apps/fitnexx/screenshots/workout-history.jpg" alt="Workout history" width="120"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="public/apps/fitnexx/screenshots/meals-light.jpg"><img src="public/apps/fitnexx/screenshots/meals.jpg" alt="Meals" width="120"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="public/apps/fitnexx/screenshots/muscles-light.jpg"><img src="public/apps/fitnexx/screenshots/muscles.jpg" alt="Muscles" width="120"></picture>
+</p>
+
+They are copies of `apps/fitnexx/docs/screenshots` (dark `<name>.jpg`, light `<name>-light.jpg`), listed in `src/catalog.ts`; update both folders when retaking them.
+
 ## Pantry Helper web app
 
 In production the same server serves `/pantry/app/` from the Pantry web export. Run

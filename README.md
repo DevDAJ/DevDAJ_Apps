@@ -16,6 +16,18 @@ one Supabase project and one API.
 | `packages/crypto`    | `@devdaj/crypto`    | Headless encryption primitives, wrapped keys and sealed batches ([README](packages/crypto/README.md)) |
 | `packages/db`        | `@devdaj/db`        | Single Supabase migration history shared by every app ([README](packages/db/README.md))               |
 
+## Fitnexx
+
+Fitness tracker that knows your gym: workouts, meals and muscle-level progress, with exercise suggestions for the equipment at your current gym. More in its [README](apps/fitnexx/README.md).
+
+<p>
+  <picture><source media="(prefers-color-scheme: light)" srcset="apps/fitnexx/docs/screenshots/dashboard-light.jpg"><img src="apps/fitnexx/docs/screenshots/dashboard.jpg" alt="Dashboard" width="160"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="apps/fitnexx/docs/screenshots/workout-logging-light.jpg"><img src="apps/fitnexx/docs/screenshots/workout-logging.jpg" alt="Workout logging" width="160"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="apps/fitnexx/docs/screenshots/workout-history-light.jpg"><img src="apps/fitnexx/docs/screenshots/workout-history.jpg" alt="Workout history" width="160"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="apps/fitnexx/docs/screenshots/meals-light.jpg"><img src="apps/fitnexx/docs/screenshots/meals.jpg" alt="Meals" width="160"></picture>
+  <picture><source media="(prefers-color-scheme: light)" srcset="apps/fitnexx/docs/screenshots/muscles-light.jpg"><img src="apps/fitnexx/docs/screenshots/muscles.jpg" alt="Muscles" width="160"></picture>
+</p>
+
 ## Quick start
 
 Requires bun 1.4.4 (downloaded automatically) and Node >= 22.18.

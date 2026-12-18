@@ -529,6 +529,44 @@ describe("importOps", () => {
     return (await w.opsSince(afterSeq)).map(({ op }) => op);
   }
 
+  test("drops orphaned child rows when an imported parent delete conflicts with a child insert", async () => {
+    const a = setup();
+    const b = setup();
+    a.raw.exec("PRAGMA foreign_keys = ON;");
+    b.raw.exec("PRAGMA foreign_keys = ON;");
+    a.raw.exec(
+      "CREATE TABLE children (id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, name TEXT NOT NULL DEFAULT '');",
+    );
+    b.raw.exec(
+      "CREATE TABLE children (id TEXT PRIMARY KEY, parent_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE, name TEXT NOT NULL DEFAULT '');",
+    );
+    const keys = { items: "id", children: "id" };
+    const wa = await openWriter(a.db, {
+      app: APP,
+      keys,
+      newDeviceId: () => "dev_a",
+      now: () => 1000,
+    });
+    const wb = await openWriter(b.db, {
+      app: APP,
+      keys,
+      newDeviceId: () => "dev_b",
+      now: () => 1000,
+    });
+
+    await wa.write("items", [{ kind: "set", row: "p", fields: { name: "Parent", qty: 1 } }]);
+    await wb.importOps(await opsOf(wa));
+
+    await wb.write("children", [
+      { kind: "set", row: "c", fields: { parent_id: "p", name: "Child" } },
+    ]);
+    await wa.write("items", [{ kind: "delete", row: "p" }]);
+
+    await expect(wa.importOps(await opsOf(wb))).resolves.toBe(1);
+    expect(await rows(a.db, "children")).toEqual([]);
+    expect(await rows(a.db, "items")).toEqual([]);
+  });
+
   test("imports another device's operations and returns how many were new", async () => {
     const { a, b, wa, wb } = twoWriters();
     const asyncWa = await wa;

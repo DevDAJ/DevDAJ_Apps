@@ -272,17 +272,17 @@
   --brand-foreground: #ffffff;
   --success: #047857;
   --warning: #f59e0b;
-  --background: #f5f7fb;
-  --surface: #ffffff;
-  --foreground: #0b1220;
-  --card: #eef2f7;
-  --popover: #ffffff;
-  --secondary: #e3e9f2;
-  --muted: #e3e9f2;
+  --background: #e4e8ee;
+  --surface: #edf0f4;
+  --foreground: #121a28;
+  --card: #f2f4f7;
+  --popover: #f2f4f7;
+  --secondary: #d8dee7;
+  --muted: #d8dee7;
   --muted-foreground: #4a5668;
-  --accent: #dbe7fd;
-  --border: #d9e1ec;
-  --input: #c3cedd;
+  --accent: #d3e0f7;
+  --border: #cbd3de;
+  --input: #b6c1cf;
   --shadow-soft: 0 1px 2px oklch(0.2 0.02 265 / 6%), 0 8px 24px -12px oklch(0.2 0.02 265 / 14%);
   --shadow-lift: 0 2px 4px oklch(0.2 0.02 265 / 8%), 0 24px 48px -24px oklch(0.2 0.02 265 / 24%);
 }

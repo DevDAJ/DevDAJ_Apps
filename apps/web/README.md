@@ -19,7 +19,7 @@ Apply the shared schema migrations from [`packages/db`](../../packages/db)
 | Path            | What                                                                      |
 | --------------- | ------------------------------------------------------------------------- |
 | `/`             | Landing page: every app in `src/catalog.ts`, how the apps keep data local |
-| `/apps/<slug>`  | App page with store download links                                        |
+| `/<slug>`       | App page with store download links                                        |
 | `/contribute`   | Signed in: suggest a gym or an edit to one, see your suggestions          |
 | `/signin`       | Shared DevDAJ account (email + password, Google)                          |
 | `/dashboard`    | Dataset dashboard for admins, maintainers and contributors (preview data) |

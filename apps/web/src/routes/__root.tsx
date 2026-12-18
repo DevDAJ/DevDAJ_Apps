@@ -75,7 +75,7 @@ function Root() {
 function useAppTheme(): string | undefined {
   return useRouterState({
     select: (state) => {
-      const match = state.matches.find((m) => m.routeId === "/apps/$slug");
+      const match = state.matches.find((m) => m.routeId === "/$slug");
       const slug = (match?.params as { slug?: string } | undefined)?.slug;
       return slug && findApp(slug) ? slug : undefined;
     },
@@ -176,7 +176,7 @@ function Shell({ children }: { children: ReactNode }) {
             {APPS.map((app) => (
               <Link
                 key={app.slug}
-                to="/apps/$slug"
+                to="/$slug"
                 params={{ slug: app.slug }}
                 className="group inline-flex items-center gap-2"
               >

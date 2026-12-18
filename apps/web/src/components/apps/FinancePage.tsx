@@ -132,7 +132,7 @@ export function FinancePage({ app }: { app: AppEntry }) {
           {otherApps(app).map((other) => (
             <li key={other.slug}>
               <Link
-                to="/apps/$slug"
+                to="/$slug"
                 params={{ slug: other.slug }}
                 className={cn(
                   "group flex items-center justify-between gap-4 rounded-[var(--radius)] border border-border bg-card p-6 text-foreground no-underline shadow-[var(--shadow-soft)] transition-colors hover:border-brand/60",

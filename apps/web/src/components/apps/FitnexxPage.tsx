@@ -256,7 +256,7 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
               className="border-b-2 border-foreground/85 last:border-b-0 sm:border-r-2 sm:border-b-0 sm:last:border-r-0"
             >
               <Link
-                to="/apps/$slug"
+                to="/$slug"
                 params={{ slug: other.slug }}
                 className="group flex items-center justify-between gap-4 p-6 text-foreground no-underline transition-colors hover:bg-foreground hover:text-background"
               >

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContributeRouteImport } from './routes/contribute'
 import { Route as DashboardRouteImport } from './routes/dashboard'
@@ -17,7 +18,6 @@ import { Route as SigninRouteImport } from './routes/signin'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminReviewRouteImport } from './routes/admin/review'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
-import { Route as AppsSlugRouteImport } from './routes/apps/$slug'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardApiRouteImport } from './routes/dashboard/api'
@@ -28,6 +28,11 @@ import { Route as DashboardReviewRouteImport } from './routes/dashboard/review'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SlugRoute = SlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -65,11 +70,6 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppsSlugRoute = AppsSlugRouteImport.update({
-  id: '/apps/$slug',
-  path: '/apps/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -103,13 +103,13 @@ const DashboardReviewRoute = DashboardReviewRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/admin': typeof AdminRouteWithChildren
   '/contribute': typeof ContributeRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/signin': typeof SigninRoute
   '/admin/review': typeof AdminReviewRoute
   '/api/$': typeof ApiSplatRoute
-  '/apps/$slug': typeof AppsSlugRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/dashboard/api': typeof DashboardApiRoute
   '/dashboard/dataset': typeof DashboardDatasetRoute
@@ -120,11 +120,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/contribute': typeof ContributeRoute
   '/signin': typeof SigninRoute
   '/admin/review': typeof AdminReviewRoute
   '/api/$': typeof ApiSplatRoute
-  '/apps/$slug': typeof AppsSlugRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/dashboard/api': typeof DashboardApiRoute
   '/dashboard/dataset': typeof DashboardDatasetRoute
@@ -136,13 +136,13 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/admin': typeof AdminRouteWithChildren
   '/contribute': typeof ContributeRoute
   '/dashboard': typeof DashboardRouteWithChildren
   '/signin': typeof SigninRoute
   '/admin/review': typeof AdminReviewRoute
   '/api/$': typeof ApiSplatRoute
-  '/apps/$slug': typeof AppsSlugRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/dashboard/api': typeof DashboardApiRoute
   '/dashboard/dataset': typeof DashboardDatasetRoute
@@ -155,13 +155,13 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$slug'
     | '/admin'
     | '/contribute'
     | '/dashboard'
     | '/signin'
     | '/admin/review'
     | '/api/$'
-    | '/apps/$slug'
     | '/auth/callback'
     | '/dashboard/api'
     | '/dashboard/dataset'
@@ -172,11 +172,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$slug'
     | '/contribute'
     | '/signin'
     | '/admin/review'
     | '/api/$'
-    | '/apps/$slug'
     | '/auth/callback'
     | '/dashboard/api'
     | '/dashboard/dataset'
@@ -187,13 +187,13 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$slug'
     | '/admin'
     | '/contribute'
     | '/dashboard'
     | '/signin'
     | '/admin/review'
     | '/api/$'
-    | '/apps/$slug'
     | '/auth/callback'
     | '/dashboard/api'
     | '/dashboard/dataset'
@@ -205,12 +205,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SlugRoute: typeof SlugRoute
   AdminRoute: typeof AdminRouteWithChildren
   ContributeRoute: typeof ContributeRoute
   DashboardRoute: typeof DashboardRouteWithChildren
   SigninRoute: typeof SigninRoute
   ApiSplatRoute: typeof ApiSplatRoute
-  AppsSlugRoute: typeof AppsSlugRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
 }
 
@@ -221,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$slug': {
+      id: '/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof SlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -270,13 +277,6 @@ declare module '@tanstack/react-router' {
       path: '/api/$'
       fullPath: '/api/$'
       preLoaderRoute: typeof ApiSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/apps/$slug': {
-      id: '/apps/$slug'
-      path: '/apps/$slug'
-      fullPath: '/apps/$slug'
-      preLoaderRoute: typeof AppsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -358,12 +358,12 @@ const DashboardRouteWithChildren = DashboardRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SlugRoute: SlugRoute,
   AdminRoute: AdminRouteWithChildren,
   ContributeRoute: ContributeRoute,
   DashboardRoute: DashboardRouteWithChildren,
   SigninRoute: SigninRoute,
   ApiSplatRoute: ApiSplatRoute,
-  AppsSlugRoute: AppsSlugRoute,
   AuthCallbackRoute: AuthCallbackRoute,
 }
 export const routeTree = rootRouteImport

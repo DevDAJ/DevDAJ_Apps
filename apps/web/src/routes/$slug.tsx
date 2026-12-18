@@ -10,7 +10,7 @@ import { SITE_URL, siteUrl } from "@/lib/site";
  * app.css swaps ground, ink, shape and display face, and each slug gets its own page component.
  * Only the landing page uses the metro-line theme.
  */
-export const Route = createFileRoute("/apps/$slug")({
+export const Route = createFileRoute("/$slug")({
   loader: ({ params }) => {
     const app = findApp(params.slug);
     if (!app) throw notFound();
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/apps/$slug")({
   head: ({ loaderData: app }) => {
     if (!app) return {};
     const title = `${app.name} · Apps by DevDAJ`;
-    const url = siteUrl(`/apps/${app.slug}`);
+    const url = siteUrl(`/${app.slug}`);
     return {
       meta: [
         { title },

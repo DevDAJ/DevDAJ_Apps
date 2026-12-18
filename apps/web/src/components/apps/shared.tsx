@@ -74,7 +74,7 @@ export function PartnerName({ transfer, className }: { transfer: Transfer; class
   const partner = transferPartner(transfer);
   return partner.slug ? (
     <Link
-      to="/apps/$slug"
+      to="/$slug"
       params={{ slug: partner.slug }}
       className={cn("text-foreground underline-offset-4 hover:underline", className)}
     >

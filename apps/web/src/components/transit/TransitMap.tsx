@@ -358,7 +358,7 @@ export function TransitMap({
         return route.app ? (
           <Link
             key={route.id}
-            to="/apps/$slug"
+            to="/$slug"
             params={{ slug: route.id }}
             aria-label={`${route.name}: ${SERVICE[route.app.status].label}`}
             onFocus={() => onActive(route.id)}

@@ -418,7 +418,7 @@ Four line inks meeting at a navy interchange ring (28px), then "Apps" at 1.05rem
 
 ## App Worlds
 
-Only the landing page uses the metro-line theme. Each `/apps/<slug>` page is its own design: the shell sets `[data-app]` (tokens, radius, display face) and the route renders that app's page component in `src/components/apps/`.
+Only the landing page uses the metro-line theme. Each `/<slug>` page is its own design: the shell sets `[data-app]` (tokens, radius, display face) and the route renders that app's page component in `src/components/apps/`.
 
 - **Fitnexx, rugged grid** (`FitnexxPage.tsx`): charcoal ground with a visible steel grid (`.grid-plate`, 32px and 128px lines), square corners (`--radius: 0.125rem`), welded cells with 2px frames and corner registration ticks, Big Shoulders Display set uppercase at up to 11rem, 0.16em-tracked uppercase labels, scarlet as the only colour. Anything planned wears hazard tape (`.hazard`) around a solid label; running states are solid scarlet plates.
 - **Pantry Helper, home kitchen** (`PantryPage.tsx`): cream counter, tomato (`--tomato`, brand), basil and butter, Bricolage Grotesque at 800, 1.1rem radius. A gingham tablecloth edge (`.gingham`), a drawn shelf of jars labelled with what it tracks next to a steaming pot (`.steam`, labelled as an illustration), a slightly tilted recipe card ("Keeps track of" checklist and numbered "Method"), plate cards for pairings, and buttons that press down on a solid bottom shadow.

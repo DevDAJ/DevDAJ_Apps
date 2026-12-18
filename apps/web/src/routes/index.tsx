@@ -231,7 +231,7 @@ function Home() {
             </h2>
             <p className="mt-3 text-background/70">Fitnexx is in trial service on Android today.</p>
             <Link
-              to="/apps/$slug"
+              to="/$slug"
               params={{ slug: "fitnexx" }}
               className="mt-7 inline-flex h-11 items-center gap-2 rounded-full bg-background px-5 text-[0.95rem] font-medium text-foreground no-underline transition-opacity hover:opacity-90"
             >
@@ -279,7 +279,7 @@ function AppCard({
   const ink = LINE_INK[app.line];
   return (
     <Link
-      to="/apps/$slug"
+      to="/$slug"
       params={{ slug: app.slug }}
       onMouseEnter={() => onActive(app.slug)}
       onMouseLeave={() => onActive(null)}

@@ -1,13 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowRight,
-  Database,
-  KeyRound,
-  Lock,
-  Smartphone,
-  Sparkles,
-  Waypoints,
-} from "lucide-react";
+import { ArrowRight, Lock, Smartphone, Sparkles, Waypoints } from "lucide-react";
 import { type ComponentType, useState } from "react";
 import { APPS, type AppEntry } from "@/catalog";
 import { LINE_INK, SERVICE } from "@/components/transit/lines";
@@ -38,6 +30,26 @@ const HOW: { title: string; body: string; icon: ComponentType<{ className?: stri
     title: "A shared map everyone improves",
     body: "Anyone with an account can add gyms and their equipment to a public map today, and each change is reviewed before it goes live. The apps will read from it next, starting with Fitnexx.",
     icon: Waypoints,
+  },
+];
+
+const DATASET_STOPS: {
+  title: string;
+  body: string;
+  to: "/contribute" | "/dashboard/api";
+  action: string;
+}[] = [
+  {
+    title: "Improve the gym map",
+    body: "Suggest a gym or fix one. A maintainer reviews every change before it goes live, and regular contributors can become maintainers.",
+    to: "/contribute",
+    action: "Contribute",
+  },
+  {
+    title: "Build on the dataset",
+    body: "Free inside DevDAJ apps. Building your own app? Pick a monthly plan and call the API with a token.",
+    to: "/dashboard/api",
+    action: "See API plans",
   },
 ];
 
@@ -158,22 +170,33 @@ function Home() {
           title="The purple line is everyone's"
           lede="The global dataset is public information the apps rely on, starting with gyms and their equipment."
         />
-        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Panel
-            icon={Database}
-            title="Improve the gym map"
-            body="Suggest a gym or fix one. A maintainer reviews every change before it goes live, and regular contributors can become maintainers."
-            to="/contribute"
-            action="Contribute"
+        <ol className="relative mt-12 grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
+          {/* The purple line itself: down the side on phones, across on wide screens. */}
+          <span
+            aria-hidden
+            className="absolute top-3 bottom-0 left-[11px] w-1 rounded-full bg-line-purple lg:top-[11px] lg:right-0 lg:bottom-auto lg:left-3 lg:h-1 lg:w-auto"
           />
-          <Panel
-            icon={KeyRound}
-            title="Build on the dataset"
-            body="Free inside DevDAJ apps. Building your own app? Pick a monthly plan and call the API with a token."
-            to="/dashboard/api"
-            action="See API plans"
-          />
-        </div>
+          {DATASET_STOPS.map(({ title, body, to, action }) => (
+            <li key={title} className="relative pl-12 lg:pt-14 lg:pl-0">
+              <span
+                aria-hidden
+                className="absolute top-0 left-0 size-[26px] rounded-full border-[5px] border-line-purple bg-background"
+              />
+              <h3 className="text-xl font-semibold tracking-tight">{title}</h3>
+              <p className="mt-2 max-w-[52ch] leading-relaxed text-muted-foreground">{body}</p>
+              <Link
+                to={to}
+                className="group mt-5 inline-flex items-center gap-1.5 font-medium text-foreground underline decoration-line-purple decoration-2 underline-offset-[6px]"
+              >
+                {action}
+                <ArrowRight
+                  className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+                  aria-hidden
+                />
+              </Link>
+            </li>
+          ))}
+        </ol>
       </section>
 
       {/* Close. */}
@@ -339,41 +362,6 @@ function AppCard({
           />
         </span>
       </div>
-    </Link>
-  );
-}
-
-function Panel({
-  icon: Icon,
-  title,
-  body,
-  to,
-  action,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  title: string;
-  body: string;
-  to: "/contribute" | "/dashboard/api";
-  action: string;
-}) {
-  return (
-    <Link
-      to={to}
-      className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-card p-7 text-foreground no-underline shadow-[var(--shadow-soft)] transition-shadow hover:shadow-[var(--shadow-lift)]"
-    >
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-line-purple" />
-      <span className="flex size-11 items-center justify-center rounded-xl bg-line-purple/10 text-line-purple">
-        <Icon className="size-5" />
-      </span>
-      <span className="text-xl font-semibold tracking-tight">{title}</span>
-      <span className="max-w-[52ch] leading-relaxed text-muted-foreground">{body}</span>
-      <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium">
-        {action}
-        <ArrowRight
-          className="size-4 transition-transform duration-300 group-hover:translate-x-1"
-          aria-hidden
-        />
-      </span>
     </Link>
   );
 }

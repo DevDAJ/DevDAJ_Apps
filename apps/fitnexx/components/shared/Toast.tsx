@@ -28,12 +28,12 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
-const TOAST_COLORS: Record<Toast["type"], string> = {
+const toastColors = (): Record<Toast["type"], string> => ({
   info: colors.brand,
   success: colors.success,
   pr: colors.warning,
   error: colors.danger,
-};
+});
 
 const TOAST_ICONS: Record<Toast["type"], string> = {
   info: "ℹ️",
@@ -119,7 +119,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
     return () => clearTimeout(timer);
   }, [opacity, translateY, toast.durationMs]);
 
-  const bgColor = TOAST_COLORS[toast.type];
+  const bgColor = toastColors()[toast.type];
   const icon = TOAST_ICONS[toast.type];
 
   return (

@@ -6,11 +6,11 @@ import { HintedLabel } from "../shared/InfoHint";
 const HINT =
   "Compares your estimated 1-rep max on paired lifts over your last 5 sessions and lists pairs outside the usual ratio (OHP is overhead press, RDL is Romanian deadlift).";
 
-const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
+const statusStyle = (): Record<string, { bg: string; fg: string }> => ({
   ok: { bg: colors.transparent, fg: colors.success },
   watch: { bg: colors.transparent, fg: colors.warning },
   flag: { bg: colors.transparent, fg: colors.danger },
-};
+});
 
 const TREND_ARROW: Record<string, string> = {
   closing: "↘",
@@ -38,7 +38,7 @@ export default function StrengthBalanceCard({
         </Text>
       ) : (
         findings.slice(0, 3).map((f, i) => {
-          const st = STATUS_STYLE[f.status];
+          const st = statusStyle()[f.status];
           return (
             <View
               key={f.pair.name}

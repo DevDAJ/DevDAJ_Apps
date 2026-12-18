@@ -113,7 +113,7 @@ export function AddGymModal({
             placeholder="Gym name"
             value={name}
             onChangeText={setName}
-            style={inputStyle}
+            style={inputStyle()}
           />
 
           <SectionLabel style={labelStyle}>Detection radius (meters)</SectionLabel>
@@ -122,7 +122,7 @@ export function AddGymModal({
             value={radius}
             onChangeText={setRadius}
             keyboardType="number-pad"
-            style={inputStyle}
+            style={inputStyle()}
           />
 
           <SectionLabel style={labelStyle}>Location</SectionLabel>
@@ -138,14 +138,14 @@ export function AddGymModal({
               value={latitude}
               onChangeText={setLatitude}
               keyboardType="numbers-and-punctuation"
-              style={{ ...inputStyle, flex: 1 }}
+              style={{ ...inputStyle(), flex: 1 }}
             />
             <AppTextInput
               placeholder="Longitude"
               value={longitude}
               onChangeText={setLongitude}
               keyboardType="numbers-and-punctuation"
-              style={{ ...inputStyle, flex: 1 }}
+              style={{ ...inputStyle(), flex: 1 }}
             />
           </View>
 
@@ -154,7 +154,7 @@ export function AddGymModal({
             placeholder="Filter equipment..."
             value={equipQuery}
             onChangeText={setEquipQuery}
-            style={inputStyle}
+            style={inputStyle()}
           />
           {filteredOptions.map((item) => {
             const selected = equipment.has(item);
@@ -182,7 +182,7 @@ export function AddGymModal({
   );
 }
 
-const inputStyle = {
+const inputStyle = () => ({
   backgroundColor: colors.surface,
   borderRadius: 10,
   padding: 12,
@@ -191,7 +191,7 @@ const inputStyle = {
   borderWidth: 1,
   borderColor: colors.border,
   marginBottom: 12,
-};
+});
 
 const labelStyle = {
   marginBottom: 8,

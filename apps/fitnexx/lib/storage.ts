@@ -13,6 +13,7 @@ import {
   type TombstoneKey,
 } from "./syncProtocol";
 import type {
+  Appearance,
   BodyMetrics,
   Gym,
   HabitReminders,
@@ -189,6 +190,15 @@ export const storage = {
 
   async setTimeFormat(format: TimeFormat): Promise<void> {
     await AsyncStorage.setItem(KEYS.TIME_FORMAT, format);
+  },
+
+  async getAppearance(): Promise<Appearance> {
+    const raw = await AsyncStorage.getItem(KEYS.APPEARANCE);
+    return raw === "light" || raw === "dark" ? raw : "system";
+  },
+
+  async setAppearance(appearance: Appearance): Promise<void> {
+    await AsyncStorage.setItem(KEYS.APPEARANCE, appearance);
   },
 
   async getSchedule(): Promise<Schedule | null> {

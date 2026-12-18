@@ -5,6 +5,7 @@ import { ensureNotificationPermission, rescheduleAll } from "./notifications";
 import { storage } from "./storage";
 import { dayKey } from "./streak";
 import type {
+  Appearance,
   BodyMetrics,
   Gym,
   HabitReminders,
@@ -24,6 +25,7 @@ interface AppState {
   templates: WorkoutTemplate[];
   weightUnit: WeightUnit;
   timeFormat: TimeFormat;
+  appearance: Appearance;
   weeklySetsData: MuscleWeeklyData[];
   schedule: Schedule | null;
   meals: Meal[];
@@ -43,6 +45,7 @@ interface AppState {
   deleteWorkout: (id: string) => Promise<void>;
   setWeightUnit: (unit: WeightUnit) => Promise<void>;
   setTimeFormat: (format: TimeFormat) => Promise<void>;
+  setAppearance: (appearance: Appearance) => Promise<void>;
   addTemplate: (template: WorkoutTemplate) => Promise<void>;
   deleteTemplate: (id: string) => Promise<void>;
   setWeeklySetsData: (data: MuscleWeeklyData[]) => void;
@@ -70,6 +73,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   templates: [],
   weightUnit: "kg",
   timeFormat: "auto",
+  appearance: "system",
   weeklySetsData: [],
   schedule: null,
   meals: [],
@@ -93,6 +97,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       templates,
       weightUnit,
       timeFormat,
+      appearance,
       schedule,
       meals,
       mealTemplates,
@@ -108,6 +113,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       storage.getTemplates(),
       storage.getWeightUnit(),
       storage.getTimeFormat(),
+      storage.getAppearance(),
       storage.getSchedule(),
       storage.getMeals(),
       storage.getMealTemplates(),
@@ -141,6 +147,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       templates,
       weightUnit,
       timeFormat,
+      appearance,
       schedule,
       meals,
       mealTemplates,
@@ -182,6 +189,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setTimeFormat: async (format) => {
     await storage.setTimeFormat(format);
     set({ timeFormat: format });
+  },
+
+  setAppearance: async (appearance) => {
+    await storage.setAppearance(appearance);
+    set({ appearance });
   },
 
   addTemplate: async (template) => {

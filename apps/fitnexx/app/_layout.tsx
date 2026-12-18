@@ -4,7 +4,7 @@ import * as Notifications from "expo-notifications";
 import { router, Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { AppState } from "react-native";
+import { AppState, useColorScheme } from "react-native";
 import { TamaguiProvider } from "tamagui";
 import { AuthProvider } from "../components/auth/AuthProvider";
 import { ProProvider } from "../components/auth/ProProvider";
@@ -15,12 +15,19 @@ import { ToastProvider } from "../components/shared/Toast";
 import { useAppStore } from "../lib/store";
 import { autoSyncIfPaired } from "../lib/sync";
 import { initTelemetry } from "../lib/telemetry";
-import { colors } from "../lib/theme";
+import { applyColorScheme, colors, type ColorScheme } from "../lib/theme";
 import config from "../tamagui.config";
 
 export default function RootLayout() {
   const loadAll = useAppStore((s) => s.loadAll);
   const refreshCurrentGym = useAppStore((s) => s.refreshCurrentGym);
+  const appearance = useAppStore((s) => s.appearance);
+  const systemScheme = useColorScheme();
+  const scheme: ColorScheme =
+    appearance === "system" ? (systemScheme === "light" ? "light" : "dark") : appearance;
+  // Swaps the shared palette before any child renders; the keyed Stack below then remounts so
+  // every screen reads the new colours.
+  applyColorScheme(scheme);
 
   useEffect(() => {
     void initTelemetry();
@@ -58,14 +65,15 @@ export default function RootLayout() {
         <ProProvider>
           <ToastProvider>
             <FoodAnalysisDrainer />
-            <StatusBar style="light" />
+            <StatusBar style={scheme === "dark" ? "light" : "dark"} />
             <Stack
+              key={`stack-${scheme}`}
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.background },
               }}
             />
-            <DialogHost />
+            <DialogHost key={`dialog-${scheme}`} />
           </ToastProvider>
         </ProProvider>
       </AuthProvider>

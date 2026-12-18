@@ -15,12 +15,12 @@ import { plural } from "../../lib/format";
 import { colors, radii, spacing } from "../../lib/theme";
 import type { ExerciseAsset } from "../../lib/types";
 
-const TREND_COLORS: Record<string, string> = {
+const trendColors = (): Record<string, string> => ({
   overload: colors.success,
   stagnant: colors.warning,
   regression: colors.danger,
   new: colors.brand,
-};
+});
 
 export default function ExerciseDetailScreen() {
   const insets = useSafeAreaInsets();
@@ -92,7 +92,7 @@ export default function ExerciseDetailScreen() {
       .reverse();
   }, [strengthWorkouts, exerciseName]);
 
-  const trendColor = TREND_COLORS[trend.status] ?? colors.textMuted;
+  const trendColor = trendColors()[trend.status] ?? colors.textMuted;
   const trendLabel = trend.status.charAt(0).toUpperCase() + trend.status.slice(1);
   const plateau = plateaus[0];
 

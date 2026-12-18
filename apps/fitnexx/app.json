@@ -11,7 +11,7 @@
     },
     "orientation": "portrait",
     "scheme": "fitnexx",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "tech.devdaj.app.fitnexx",

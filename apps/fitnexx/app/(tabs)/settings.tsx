@@ -51,6 +51,7 @@ import { forgetSyncPeer, getSyncPeer } from "../../lib/sync";
 import { getTelemetryConsent, setTelemetryConsent } from "../../lib/telemetry";
 import { colors, radii, spacing } from "../../lib/theme";
 import type {
+  Appearance,
   BodyMetrics,
   HabitReminder,
   MetricsReminder,
@@ -87,6 +88,7 @@ export default function SettingsScreen() {
   const weightUnit = useAppStore((s) => s.weightUnit);
   const setWeightUnit = useAppStore((s) => s.setWeightUnit);
   const timeFormat = useAppStore((s) => s.timeFormat);
+  const appearance = useAppStore((s) => s.appearance);
   const bodyMetrics = useAppStore((s) => s.bodyMetrics);
   const addBodyMetrics = useAppStore((s) => s.addBodyMetrics);
   const metricsReminder = useAppStore((s) => s.metricsReminder);
@@ -497,6 +499,65 @@ export default function SettingsScreen() {
                 }}
               >
                 {unit.toUpperCase()}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      <View
+        style={{
+          backgroundColor: colors.transparent,
+          borderRadius: radii.xl,
+          padding: 16,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <Text
+          style={{
+            color: colors.textMuted,
+            fontSize: 12,
+            fontWeight: "600",
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+            marginBottom: 12,
+          }}
+        >
+          Appearance
+        </Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(
+            [
+              { label: "Phone", value: "system" },
+              { label: "Light", value: "light" },
+              { label: "Dark", value: "dark" },
+            ] as { label: string; value: Appearance }[]
+          ).map((option) => (
+            <TouchableOpacity
+              key={option.value}
+              onPress={() => void useAppStore.getState().setAppearance(option.value)}
+              accessibilityRole="radio"
+              accessibilityLabel={`Appearance: ${option.label}`}
+              accessibilityState={{ selected: appearance === option.value }}
+              style={{
+                flex: 1,
+                backgroundColor: appearance === option.value ? colors.brand : colors.transparent,
+                borderRadius: 10,
+                padding: 14,
+                alignItems: "center",
+                borderWidth: 1,
+                borderColor: appearance === option.value ? colors.brand : colors.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: appearance === option.value ? colors.onBrand : colors.textSecondary,
+                  fontSize: 15,
+                  fontWeight: "700",
+                }}
+              >
+                {option.label}
               </Text>
             </TouchableOpacity>
           ))}

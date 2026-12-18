@@ -1,4 +1,6 @@
-export const colors = {
+export type ColorScheme = "light" | "dark";
+
+const darkColors = {
   background: "#080b10",
   surface: "#0d121a",
   surfaceRaised: "#131a24",
@@ -19,7 +21,51 @@ export const colors = {
   overlay: "rgba(2, 6, 12, 0.76)",
   shadow: "#000000",
   transparent: "transparent",
-} as const;
+};
+
+export type Colors = typeof darkColors;
+
+/** Same roles on a light ground. Status colours are deep enough to carry white text and to read as text on white. */
+const lightColors: Colors = {
+  background: "#f5f7fb",
+  surface: "#ffffff",
+  surfaceRaised: "#ffffff",
+  surfacePressed: "#e3e9f2",
+  border: "#d9e1ec",
+  borderStrong: "#c3cedd",
+  text: "#0b1220",
+  textSecondary: "#3d4a5c",
+  textMuted: "#5f6c7e",
+  brand: "#2563eb",
+  brandPressed: "#1d4ed8",
+  brandMuted: "#dbe7fd",
+  onBrand: "#ffffff",
+  success: "#047857",
+  warning: "#b45309",
+  danger: "#be123c",
+  dangerSolid: "#be123c",
+  overlay: "rgba(15, 23, 42, 0.45)",
+  shadow: "#0b1220",
+  transparent: "transparent",
+};
+
+/**
+ * The active palette, swapped in place by applyColorScheme. Read it while rendering, never into a
+ * module-level constant, or that value keeps the old scheme.
+ */
+export const colors: Colors = { ...darkColors };
+
+let currentScheme: ColorScheme = "dark";
+
+export function applyColorScheme(scheme: ColorScheme): void {
+  if (scheme === currentScheme) return;
+  currentScheme = scheme;
+  Object.assign(colors, scheme === "dark" ? darkColors : lightColors);
+}
+
+export function colorScheme(): ColorScheme {
+  return currentScheme;
+}
 
 export const spacing = {
   xs: 4,

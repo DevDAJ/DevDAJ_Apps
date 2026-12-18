@@ -17,6 +17,7 @@ import { AppButton, AppTextInput, ScreenTitle } from "../components/shared/ui";
 import { colors, radii, spacing } from "../lib/theme";
 
 export default function AuthScreen() {
+  const styles = makeStyles();
   const router = useRouter();
   const {
     configured,
@@ -208,60 +209,61 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  header: {
-    paddingHorizontal: spacing.screen,
-    paddingTop: 56,
-    alignItems: "flex-end",
-  },
-  iconButton: { padding: 8 },
-  form: { flex: 1, justifyContent: "center", padding: spacing.xl, gap: 14 },
-  title: { fontSize: 30 },
-  copy: {
-    color: colors.textSecondary,
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 8,
-  },
-  input: {
-    minHeight: 52,
-  },
-  socialRow: { flexDirection: "row", gap: 12 },
-  socialButton: {
-    flex: 1,
-    minHeight: 50,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderRadius: radii.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.transparent,
-  },
-  socialText: { color: colors.text, fontSize: 15, fontWeight: "600" },
-  disabled: { opacity: 0.5 },
-  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  dividerText: { color: colors.textSecondary, fontSize: 13 },
-  primaryButton: {
-    borderRadius: radii.md,
-    minHeight: 50,
-  },
-  primaryText: { color: colors.onBrand, fontSize: 16, fontWeight: "700" },
-  error: { color: colors.danger, fontSize: 13, lineHeight: 18 },
-  guestText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    textAlign: "center",
-    padding: 8,
-    textDecorationLine: "underline",
-  },
-  switchText: {
-    color: colors.brand,
-    fontSize: 14,
-    textAlign: "center",
-    padding: 8,
-  },
-});
+const makeStyles = () =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    header: {
+      paddingHorizontal: spacing.screen,
+      paddingTop: 56,
+      alignItems: "flex-end",
+    },
+    iconButton: { padding: 8 },
+    form: { flex: 1, justifyContent: "center", padding: spacing.xl, gap: 14 },
+    title: { fontSize: 30 },
+    copy: {
+      color: colors.textSecondary,
+      fontSize: 15,
+      lineHeight: 22,
+      marginBottom: 8,
+    },
+    input: {
+      minHeight: 52,
+    },
+    socialRow: { flexDirection: "row", gap: 12 },
+    socialButton: {
+      flex: 1,
+      minHeight: 50,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      borderRadius: radii.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.transparent,
+    },
+    socialText: { color: colors.text, fontSize: 15, fontWeight: "600" },
+    disabled: { opacity: 0.5 },
+    dividerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+    dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+    dividerText: { color: colors.textSecondary, fontSize: 13 },
+    primaryButton: {
+      borderRadius: radii.md,
+      minHeight: 50,
+    },
+    primaryText: { color: colors.onBrand, fontSize: 16, fontWeight: "700" },
+    error: { color: colors.danger, fontSize: 13, lineHeight: 18 },
+    guestText: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      textAlign: "center",
+      padding: 8,
+      textDecorationLine: "underline",
+    },
+    switchText: {
+      color: colors.brand,
+      fontSize: 14,
+      textAlign: "center",
+      padding: 8,
+    },
+  });

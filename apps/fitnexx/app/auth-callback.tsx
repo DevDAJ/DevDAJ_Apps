@@ -12,6 +12,7 @@ import { colors, radii, spacing } from "../lib/theme";
  * sign-up confirmation and guest → account upgrades. Upgrades then set a password here.
  */
 export default function AuthCallbackScreen() {
+  const styles = makeStyles();
   const router = useRouter();
   const params = useLocalSearchParams<Record<string, string>>();
   const { updatePassword } = useAuth();
@@ -105,13 +106,14 @@ export default function AuthCallbackScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, justifyContent: "center" },
-  form: { padding: spacing.xl, gap: 14 },
-  title: { fontSize: 30 },
-  copy: { color: colors.textSecondary, fontSize: 15, lineHeight: 22 },
-  input: { minHeight: 52 },
-  error: { color: colors.danger, fontSize: 13, lineHeight: 18 },
-  button: { borderRadius: radii.md, minHeight: 50 },
-  buttonText: { color: colors.onBrand, fontSize: 16, fontWeight: "700" },
-});
+const makeStyles = () =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background, justifyContent: "center" },
+    form: { padding: spacing.xl, gap: 14 },
+    title: { fontSize: 30 },
+    copy: { color: colors.textSecondary, fontSize: 15, lineHeight: 22 },
+    input: { minHeight: 52 },
+    error: { color: colors.danger, fontSize: 13, lineHeight: 18 },
+    button: { borderRadius: radii.md, minHeight: 50 },
+    buttonText: { color: colors.onBrand, fontSize: 16, fontWeight: "700" },
+  });

@@ -186,6 +186,9 @@ export type WeightUnit = "kg" | "lbs";
 
 export type TimeFormat = "auto" | "12h" | "24h";
 
+/** Light or dark palette; "system" follows the phone. */
+export type Appearance = "system" | "light" | "dark";
+
 export type ScheduleSplit = "push_pull_legs" | "upper_lower" | "custom";
 
 export interface ScheduleDay {

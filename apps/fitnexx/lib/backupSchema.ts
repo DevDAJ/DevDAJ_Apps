@@ -24,6 +24,8 @@ export const KEYS = {
   MEAL_PHOTOS_MIGRATED: "fitnexx_meal_photos_migrated",
   // Device-local display preference.
   TIME_FORMAT: "fitnexx_time_format",
+  // Device-local display preference.
+  APPEARANCE: "fitnexx_appearance",
   // Device-local in-progress workout draft. Never include in backups or peer sync.
   ACTIVE_WORKOUT: "fitnexx_active_workout",
   // Device-local rest timer (preset and running countdown). Never include in backups or peer sync.

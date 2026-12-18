@@ -78,7 +78,7 @@ export function ExerciseInfoSheet({
                   }}
                 />
               )}
-              <Text style={infoSectionLabel}>HOW TO DO IT</Text>
+              <Text style={infoSectionLabel()}>HOW TO DO IT</Text>
               <Text
                 style={{
                   color: colors.textSecondary,
@@ -96,7 +96,7 @@ export function ExerciseInfoSheet({
   );
 }
 
-const infoSectionLabel = {
+const infoSectionLabel = () => ({
   color: colors.textMuted,
   fontSize: 12,
   fontWeight: "600" as const,
@@ -104,4 +104,4 @@ const infoSectionLabel = {
   letterSpacing: 0.5,
   marginTop: 18,
   marginBottom: 8,
-};
+});

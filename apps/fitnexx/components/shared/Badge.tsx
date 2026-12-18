@@ -3,17 +3,17 @@ import { colors, radii, spacing } from "../../lib/theme";
 
 type BadgeVariant = "pr" | "improving" | "plateau" | "regression" | "new" | "neutral";
 
-const STYLES: Record<BadgeVariant, { bg: string; text: string }> = {
+const styles = (): Record<BadgeVariant, { bg: string; text: string }> => ({
   pr: { bg: colors.warning, text: colors.onBrand },
   improving: { bg: colors.success, text: colors.onBrand },
   plateau: { bg: colors.warning, text: colors.onBrand },
-  regression: { bg: colors.dangerSolid, text: colors.text },
+  regression: { bg: colors.dangerSolid, text: "#ffffff" },
   new: { bg: colors.brand, text: colors.onBrand },
   neutral: { bg: colors.surfacePressed, text: colors.textSecondary },
-};
+});
 
 export function Badge({ label, variant = "neutral" }: { label: string; variant?: BadgeVariant }) {
-  const s = STYLES[variant];
+  const s = styles()[variant];
   return (
     <View
       style={{

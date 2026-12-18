@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from "react-native";
 import { dayKey } from "../../lib/streak";
-import { colors } from "../../lib/theme";
+import { colors, colorScheme } from "../../lib/theme";
 import type { DailySummary } from "../../lib/types";
 import { Card } from "../shared/ui";
 import { HintedLabel } from "../shared/InfoHint";
@@ -12,12 +12,20 @@ const CELL_SIZE = 13;
 const CELL_GAP = 3;
 const MONTHS_TO_SHOW = 6;
 
+// Four steps of green per scheme; on light ground more activity reads darker.
+const STEPS = {
+  dark: ["#0e4429", "#006d32", "#26a641", "#39d353"],
+  light: ["#9be9a8", "#40c463", "#30a14e", "#216e39"],
+};
+
 function getColor(intensity: number): string {
-  if (intensity === 0) return colors.surfaceRaised;
-  if (intensity < 0.25) return "#0e4429";
-  if (intensity < 0.5) return "#006d32";
-  if (intensity < 0.75) return "#26a641";
-  return "#39d353";
+  if (intensity === 0)
+    return colorScheme() === "dark" ? colors.surfaceRaised : colors.surfacePressed;
+  const steps = STEPS[colorScheme()];
+  if (intensity < 0.25) return steps[0];
+  if (intensity < 0.5) return steps[1];
+  if (intensity < 0.75) return steps[2];
+  return steps[3];
 }
 
 export function ActivityHeatmap({ dailySummaries }: { dailySummaries: DailySummary[] }) {

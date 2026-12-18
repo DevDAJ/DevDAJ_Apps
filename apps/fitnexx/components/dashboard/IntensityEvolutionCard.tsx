@@ -8,11 +8,12 @@ import { spoken } from "../shared/chartSummary";
 const HINT =
   "How many working sets each week used 1 to 5 reps (strength), 6 to 12 reps (muscle growth) or 13 or more reps (endurance).";
 
-const ZONES = [
-  { key: "endurance", label: "Endurance (13+ reps)", color: colors.success },
-  { key: "hypertrophy", label: "Muscle growth (6-12 reps)", color: colors.brand },
-  { key: "strength", label: "Strength (1-5 reps)", color: colors.danger },
-] as const;
+const zones = () =>
+  [
+    { key: "endurance", label: "Endurance (13+ reps)", color: colors.success },
+    { key: "hypertrophy", label: "Muscle growth (6-12 reps)", color: colors.brand },
+    { key: "strength", label: "Strength (1-5 reps)", color: colors.danger },
+  ] as const;
 
 export default function IntensityEvolutionCard({
   data,
@@ -60,7 +61,7 @@ export default function IntensityEvolutionCard({
             stroke={colors.borderStrong}
             strokeWidth={1}
           />
-          {ZONES.map((zone) => {
+          {zones().map((zone) => {
             const topPts: string[] = [];
             const botPts: string[] = [];
             for (let i = 0; i < data.length; i++) {
@@ -108,7 +109,7 @@ export default function IntensityEvolutionCard({
           marginTop: 8,
         }}
       >
-        {ZONES.map((z) => (
+        {zones().map((z) => (
           <View key={z.key} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <View
               style={{

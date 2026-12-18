@@ -174,7 +174,7 @@ export function CardioBlock({
             accessibilityRole="button"
             accessibilityLabel="Fewer rounds"
             hitSlop={8}
-            style={roundButtonStyle}
+            style={roundButtonStyle()}
           >
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700" }}>-</Text>
           </TouchableOpacity>
@@ -194,7 +194,7 @@ export function CardioBlock({
             accessibilityRole="button"
             accessibilityLabel="More rounds"
             hitSlop={8}
-            style={roundButtonStyle}
+            style={roundButtonStyle()}
           >
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700" }}>+</Text>
           </TouchableOpacity>
@@ -350,7 +350,7 @@ function SegmentRow({
   );
 }
 
-const roundButtonStyle = {
+const roundButtonStyle = () => ({
   width: 28,
   height: 28,
   borderRadius: 8,
@@ -358,4 +358,4 @@ const roundButtonStyle = {
   borderColor: colors.borderStrong,
   alignItems: "center" as const,
   justifyContent: "center" as const,
-};
+});

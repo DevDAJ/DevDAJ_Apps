@@ -127,12 +127,12 @@ export function FilterDropdown({
             </View>
             {muscles.length > 0 && (
               <View>
-                <Text style={sectionLabel}>MUSCLE</Text>
+                <Text style={sectionLabel()}>MUSCLE</Text>
                 {row("All muscles", null, muscle, onMuscle, "__muscle_all__")}
                 {muscles.map((m) => row(m, m, muscle, onMuscle, `muscle_${m}`))}
               </View>
             )}
-            <Text style={sectionLabel}>TYPE</Text>
+            <Text style={sectionLabel()}>TYPE</Text>
             {row("All types", null, category, onCategory, "__type_all__")}
             {["Compound", "Isolation"].map((c) => row(c, c, category, onCategory, `type_${c}`))}
           </Pressable>
@@ -142,7 +142,7 @@ export function FilterDropdown({
   );
 }
 
-const sectionLabel = {
+const sectionLabel = () => ({
   color: colors.textMuted,
   fontSize: 12,
   fontWeight: "600" as const,
@@ -150,4 +150,4 @@ const sectionLabel = {
   letterSpacing: 0.5,
   marginTop: 8,
   marginBottom: 4,
-};
+});

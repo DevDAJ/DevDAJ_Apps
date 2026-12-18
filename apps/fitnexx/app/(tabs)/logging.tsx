@@ -450,14 +450,14 @@ export default function LoggingScreen() {
                     Start workout
                   </AppButton>
                   <AppButton onPress={() => setShowTemplatePicker(true)} variant="ghost">
-                    <Text style={brandText}>Start from a template</Text>
+                    <Text style={brandText()}>Start from a template</Text>
                   </AppButton>
                   <AppButton
                     onPress={() => setShowScheduleSetup(true)}
                     variant="ghost"
                     style={{ alignSelf: "center" }}
                   >
-                    <Text style={[brandText, { fontWeight: "600" }]}>Edit schedule</Text>
+                    <Text style={[brandText(), { fontWeight: "600" }]}>Edit schedule</Text>
                   </AppButton>
                 </View>
               </View>
@@ -558,7 +558,7 @@ export default function LoggingScreen() {
                 })}
 
                 <AppButton variant="secondary" onPress={() => setShowExercisePicker(true)}>
-                  <Text style={brandText}>+ Add exercise</Text>
+                  <Text style={brandText()}>+ Add exercise</Text>
                 </AppButton>
               </>
             )}
@@ -671,7 +671,8 @@ type WorkoutDraft = {
   editingWorkout: Workout | null;
 };
 
-const brandText = { color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" } as const;
+const brandText = () =>
+  ({ color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" }) as const;
 
 function formatVolume(v: number): string {
   if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;

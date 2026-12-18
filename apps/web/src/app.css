@@ -148,18 +148,19 @@
   --line-green: oklch(0.7 0.14 155);
   --line-cobalt: oklch(0.68 0.15 262);
   --line-purple: oklch(0.7 0.17 305);
-  --brand-foreground: oklch(0.16 0.02 265);
+  --brand-foreground: oklch(0.16 0.025 295);
 
-  --background: oklch(0.17 0.015 265);
-  --surface: oklch(0.2 0.017 265);
-  --foreground: oklch(0.96 0.005 260);
-  --card: oklch(0.215 0.018 265);
-  --popover: oklch(0.215 0.018 265);
-  --primary-foreground: oklch(0.17 0.015 265);
-  --secondary: oklch(0.25 0.018 265);
-  --muted: oklch(0.25 0.018 265);
-  --muted-foreground: oklch(0.74 0.02 265);
-  --accent: oklch(0.27 0.02 265);
+  /* Deep purple ground, the dark twin of the lavender-grey light mode. */
+  --background: oklch(0.17 0.025 295);
+  --surface: oklch(0.2 0.028 295);
+  --foreground: oklch(0.96 0.006 295);
+  --card: oklch(0.215 0.03 295);
+  --popover: oklch(0.215 0.03 295);
+  --primary-foreground: oklch(0.17 0.025 295);
+  --secondary: oklch(0.25 0.03 295);
+  --muted: oklch(0.25 0.03 295);
+  --muted-foreground: oklch(0.75 0.025 295);
+  --accent: oklch(0.27 0.035 295);
   --destructive: oklch(0.66 0.19 27);
   --border: oklch(0.96 0.005 260 / 10%);
   --input: oklch(0.96 0.005 260 / 17%);

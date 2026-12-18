@@ -176,7 +176,7 @@ export function SessionCard({
                 <CardioSummary entry={ex} unit={weightUnit} />
               ) : (
                 ex.sets.map((set, si) => (
-                  <SetRow key={`${ex.exerciseName}-${si}`} set={set} index={si} />
+                  <SetRow key={`${ex.exerciseName}-${si}`} set={set} index={si} unit={weightUnit} />
                 ))
               )}
             </View>
@@ -222,7 +222,7 @@ function ActionButton({
   );
 }
 
-function SetRow({ set, index }: { set: WorkoutSet; index: number }) {
+function SetRow({ set, index, unit }: { set: WorkoutSet; index: number; unit: WeightUnit }) {
   const typeColor = SET_TYPE_COLORS[set.setType] || colors.textMuted;
   const typeLabel = SET_TYPE_LABELS[set.setType] || set.setType;
 
@@ -238,7 +238,7 @@ function SetRow({ set, index }: { set: WorkoutSet; index: number }) {
     >
       <Text style={{ color: colors.textMuted, fontSize: 12, width: 18 }}>{index + 1}.</Text>
       <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-        {set.weight > 0 ? `${set.weight}kg` : "BW"} x {set.reps}
+        {set.weight > 0 ? `${set.weight} ${unit}` : "BW"} x {set.reps}
       </Text>
       {set.rpe != null && (
         <Text style={{ color: colors.textMuted, fontSize: 12 }}>RPE {set.rpe}</Text>

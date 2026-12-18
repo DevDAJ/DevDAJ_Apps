@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Dimensions, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import Svg, { G, Path, Rect } from "react-native-svg";
 import { MUSCLE_COLORS, type Muscle } from "../../constants/muscles";
-import { colors, radii } from "../../lib/theme";
+import { colors, colorScheme, radii } from "../../lib/theme";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const MAP_WIDTH = (SCREEN_WIDTH - 48) * 0.5;
@@ -184,6 +184,11 @@ const MUSCLE_GROUPS: MuscleGroup[] = [
   },
 ];
 
+// Faint fills vanish on the light ground, so light mode starts higher.
+function fillOpacity(intensity: number): number {
+  return colorScheme() === "dark" ? 0.15 + intensity * 0.65 : 0.4 + intensity * 0.5;
+}
+
 // Adductors are not in our muscles list, map them to Quads for coloring
 const ADDUCTOR_PATHS_FRONT = [
   "M253.05 526.63c-19.81 23.31-28.93 72.91-41.96 87.3-0.87 0.97-2.43 0.49-2.45-0.74-0.25-18.34 25.68-60.66 25.95-99.64 0.01-1.71 3.04-2.5 4.18-1.1 4.84 5.98 9.71 9.4 13.82 11.82a1.89 1.66 0 0 1 0.46 2.36z",
@@ -242,7 +247,7 @@ export function BodyMap({ muscleData, onSelectMuscle, selectedMuscle }: BodyMapP
               key={d}
               d={d}
               fill={color}
-              opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
+              opacity={isSelected ? 0.9 : fillOpacity(intensity)}
               stroke={isSelected ? colors.text : colors.border}
               strokeWidth={isSelected ? 2 : 0.5}
               onPress={() => onSelectMuscle("Quads")}
@@ -271,7 +276,7 @@ export function BodyMap({ muscleData, onSelectMuscle, selectedMuscle }: BodyMapP
                 key={`${group.muscle}-${i}`}
                 d={d}
                 fill={baseColor}
-                opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
+                opacity={isSelected ? 0.9 : fillOpacity(intensity)}
                 stroke={isSelected ? colors.text : colors.border}
                 strokeWidth={isSelected ? 2 : 0.5}
                 onPress={() => onSelectMuscle(group.muscle)}

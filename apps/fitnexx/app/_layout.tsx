@@ -16,6 +16,7 @@ import { useAppStore } from "../lib/store";
 import { autoSyncIfPaired } from "../lib/sync";
 import { initTelemetry } from "../lib/telemetry";
 import { applyColorScheme, colors, type ColorScheme } from "../lib/theme";
+import { applyMuscleColors } from "../constants/muscles";
 import config from "../tamagui.config";
 
 export default function RootLayout() {
@@ -28,6 +29,7 @@ export default function RootLayout() {
   // Swaps the shared palette before any child renders; the keyed Stack below then remounts so
   // every screen reads the new colours.
   applyColorScheme(scheme);
+  applyMuscleColors(scheme);
 
   useEffect(() => {
     void initTelemetry();

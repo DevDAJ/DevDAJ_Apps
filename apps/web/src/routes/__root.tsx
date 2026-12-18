@@ -28,7 +28,7 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Apps by DevDAJ" },
       { name: "description", content: DESCRIPTION },
-      { name: "theme-color", content: "#e5e8ee", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#e8e6ef", media: "(prefers-color-scheme: light)" },
       { name: "theme-color", content: "#0f1220", media: "(prefers-color-scheme: dark)" },
       { property: "og:site_name", content: "Apps by DevDAJ" },
       { property: "og:type", content: "website" },

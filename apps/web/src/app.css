@@ -77,25 +77,25 @@
   --brand: var(--line-cobalt);
   --brand-foreground: oklch(0.99 0 0);
 
-  /* Soft grey-blue ground with off-white cards, like the Fitnexx light palette. */
-  --background: oklch(0.93 0.008 260);
-  --surface: oklch(0.95 0.006 260);
+  /* Soft lavender-grey ground with off-white cards; each app world has its own tint. */
+  --background: oklch(0.93 0.012 295);
+  --surface: oklch(0.95 0.008 295);
   --foreground: oklch(0.21 0.02 265);
-  --card: oklch(0.965 0.004 260);
+  --card: oklch(0.967 0.006 295);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.975 0.003 260);
+  --popover: oklch(0.977 0.004 295);
   --popover-foreground: var(--foreground);
   --primary: var(--foreground);
   --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.9 0.01 260);
+  --secondary: oklch(0.9 0.014 295);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.9 0.01 260);
-  --muted-foreground: oklch(0.46 0.02 265);
-  --accent: oklch(0.89 0.012 260);
+  --muted: oklch(0.9 0.014 295);
+  --muted-foreground: oklch(0.46 0.02 290);
+  --accent: oklch(0.89 0.016 295);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.56 0.2 27);
-  --border: oklch(0.86 0.01 260);
-  --input: oklch(0.82 0.012 260);
+  --border: oklch(0.86 0.014 295);
+  --input: oklch(0.82 0.016 295);
   --ring: var(--brand);
   --chart-1: var(--line-scarlet);
   --chart-2: var(--line-cobalt);

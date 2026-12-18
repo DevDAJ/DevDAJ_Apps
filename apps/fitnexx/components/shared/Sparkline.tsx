@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import Svg, { Polyline, Rect, Line } from "react-native-svg";
+import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
 
 export function Sparkline({
   data,
@@ -121,7 +121,7 @@ export function LineChart({
       {data.map((v, i) => {
         const x = padding + (i / (data.length - 1)) * (width - padding * 2);
         const y = height - padding - ((v - min) / range) * (height - padding * 2);
-        return <circle key={i} cx={x} cy={y} r={3} fill={color} />;
+        return <Circle key={i} cx={x} cy={y} r={3} fill={color} />;
       })}
     </Svg>
   );

@@ -7,7 +7,8 @@ import {
   toDisplaySpeed,
 } from "../../lib/cardio";
 import { useAppStore } from "../../lib/store";
-import { colors } from "../../lib/theme";
+import { plural } from "../../lib/format";
+import { colors, radii } from "../../lib/theme";
 import type { ExerciseEntry, WeightUnit, Workout, WorkoutSet } from "../../lib/types";
 import { SET_TYPE_COLORS, SET_TYPE_LABELS } from "../../lib/types";
 import { useExerciseEquipment } from "../../lib/useExerciseEquipment";
@@ -48,8 +49,8 @@ export function SessionCard({
   return (
     <View
       style={{
-        backgroundColor: colors.surface,
-        borderRadius: 14,
+        backgroundColor: colors.transparent,
+        borderRadius: radii.xl,
         borderWidth: 1,
         borderColor: colors.border,
         marginBottom: 8,
@@ -71,7 +72,7 @@ export function SessionCard({
               {dayName}, {dateStr}
             </Text>
           </View>
-          {prCount > 0 && <Badge label={`${prCount} PR${prCount > 1 ? "s" : ""}`} variant="pr" />}
+          {prCount > 0 && <Badge label={plural(prCount, "PR")} variant="pr" />}
         </View>
 
         <View
@@ -83,18 +84,19 @@ export function SessionCard({
           }}
         >
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-            {workout.exercises.length} exercises
+            {plural(workout.exercises.length, "exercise")}
           </Text>
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-            {formatVol(workout.totalVolume)} vol
+            {formatVol(workout.totalVolume)} volume
           </Text>
           {durationMin > 0 && (
-            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{durationMin}m</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{durationMin} min</Text>
           )}
           {delta && delta.volume !== 0 && (
             <View
               style={{
-                backgroundColor: colors.surfaceRaised,
+                borderWidth: 1,
+                borderColor: colors.border,
                 paddingHorizontal: 6,
                 paddingVertical: 2,
                 borderRadius: 4,
@@ -102,13 +104,18 @@ export function SessionCard({
             >
               <Text
                 style={{
-                  color: delta.volume > 0 ? colors.success : colors.danger,
-                  fontSize: 11,
+                  color:
+                    delta.volume > 0
+                      ? colors.success
+                      : delta.volume < 0
+                        ? colors.danger
+                        : colors.textMuted,
+                  fontSize: 12,
                   fontWeight: "600",
                 }}
               >
-                {delta.volume > 0 ? "+" : ""}
-                {formatVol(Math.abs(delta.volume))} vs prev
+                {delta.volume > 0 ? "+" : delta.volume < 0 ? "−" : ""}
+                {formatVol(Math.abs(delta.volume))} vs previous
               </Text>
             </View>
           )}
@@ -195,7 +202,7 @@ function SetRow({ set, index }: { set: WorkoutSet; index: number }) {
         {set.weight > 0 ? `${set.weight}kg` : "BW"} x {set.reps}
       </Text>
       {set.rpe != null && (
-        <Text style={{ color: colors.textMuted, fontSize: 11 }}>RPE {set.rpe}</Text>
+        <Text style={{ color: colors.textMuted, fontSize: 12 }}>RPE {set.rpe}</Text>
       )}
       {typeLabel && set.setType !== "normal" && (
         <View
@@ -206,11 +213,11 @@ function SetRow({ set, index }: { set: WorkoutSet; index: number }) {
             borderRadius: 3,
           }}
         >
-          <Text style={{ color: typeColor, fontSize: 10, fontWeight: "600" }}>{typeLabel}</Text>
+          <Text style={{ color: typeColor, fontSize: 12, fontWeight: "600" }}>{typeLabel}</Text>
         </View>
       )}
       {set.isPr && (
-        <Text style={{ color: colors.warning, fontSize: 11, fontWeight: "700" }}>PR</Text>
+        <Text style={{ color: colors.warning, fontSize: 12, fontWeight: "700" }}>PR</Text>
       )}
     </View>
   );

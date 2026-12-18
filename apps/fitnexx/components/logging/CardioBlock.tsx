@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import {
@@ -13,6 +14,7 @@ import { colors } from "../../lib/theme";
 import type { ExerciseAsset, ExerciseEntry, WorkoutSet } from "../../lib/types";
 import { Card } from "../shared/ui";
 import { DecimalInput } from "./SetRow";
+import { showDialog } from "../shared/Dialog";
 
 function clampRounds(value: number): number {
   return Math.max(1, Math.min(99, Math.floor(value)));
@@ -80,30 +82,51 @@ export function CardioBlock({
           marginBottom: 10,
         }}
       >
-        {asset && (asset.imageUrl || asset.gifUrl) && onShowInfo ? (
-          <TouchableOpacity onPress={() => onShowInfo(asset)} activeOpacity={0.8}>
-            <Text style={{ color: colors.brand, fontSize: 13, fontWeight: "600" }}>Info</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 4 }} />
-        )}
         <Text style={{ color: colors.text, fontSize: 15, fontWeight: "700", flex: 1 }}>
           {entry.exerciseName}
         </Text>
-        <TouchableOpacity onPress={() => onRemoveExercise(exerciseIndex)}>
-          <Text style={{ color: colors.danger, fontSize: 13 }}>Remove</Text>
+        {asset && onShowInfo ? (
+          <TouchableOpacity
+            onPress={() => onShowInfo(asset)}
+            accessibilityRole="button"
+            accessibilityLabel={`How to do ${entry.exerciseName}`}
+            style={{ width: 36, height: 44, alignItems: "center", justifyContent: "center" }}
+          >
+            <Ionicons name="information-circle-outline" size={22} color={colors.textSecondary} />
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity
+          onPress={() =>
+            showDialog(
+              `Remove ${entry.exerciseName}?`,
+              "Its sets in this workout will be removed.",
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Remove",
+                  style: "destructive",
+                  onPress: () => onRemoveExercise(exerciseIndex),
+                },
+              ],
+            )
+          }
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${entry.exerciseName}`}
+          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+        >
+          <Ionicons name="trash-outline" size={20} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
 
       <View style={{ flexDirection: "row", gap: 8, marginBottom: 6, paddingLeft: 28 }}>
-        <Text style={{ color: colors.textMuted, fontSize: 11, width: 72, textAlign: "center" }}>
+        <Text style={{ color: colors.textMuted, fontSize: 12, width: 72, textAlign: "center" }}>
           TIME
         </Text>
-        <Text style={{ color: colors.textMuted, fontSize: 11, width: 72, textAlign: "center" }}>
+        <Text style={{ color: colors.textMuted, fontSize: 12, width: 72, textAlign: "center" }}>
           {unit.toUpperCase()}
         </Text>
-        <Text style={{ color: colors.textMuted, fontSize: 11, width: 58, textAlign: "center" }}>
-          INCL.
+        <Text style={{ color: colors.textMuted, fontSize: 12, width: 58, textAlign: "center" }}>
+          INCLINE
         </Text>
       </View>
 
@@ -148,6 +171,9 @@ export function CardioBlock({
           <Text style={{ color: colors.textSecondary, fontSize: 13 }}>Repeat</Text>
           <TouchableOpacity
             onPress={() => setRounds((entry.rounds ?? 1) - 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Fewer rounds"
+            hitSlop={8}
             style={roundButtonStyle}
           >
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700" }}>-</Text>
@@ -165,6 +191,9 @@ export function CardioBlock({
           </Text>
           <TouchableOpacity
             onPress={() => setRounds((entry.rounds ?? 1) + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="More rounds"
+            hitSlop={8}
             style={roundButtonStyle}
           >
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700" }}>+</Text>
@@ -235,6 +264,7 @@ function SegmentRow({
       </Text>
       <TextInput
         placeholder="mm:ss"
+        accessibilityLabel={`Interval ${index + 1} time`}
         placeholderTextColor={colors.textMuted}
         keyboardType="numbers-and-punctuation"
         value={timeText}
@@ -242,7 +272,8 @@ function SegmentRow({
         onBlur={commitTime}
         onSubmitEditing={commitTime}
         style={{
-          backgroundColor: colors.surfaceRaised,
+          backgroundColor: colors.transparent,
+          minHeight: 44,
           borderRadius: 8,
           padding: 8,
           color: colors.text,
@@ -256,6 +287,7 @@ function SegmentRow({
       <View style={{ width: 72 }}>
         <DecimalInput
           placeholder="0"
+          accessibilityLabel={`Interval ${index + 1} speed in ${unit}`}
           keyboardType="decimal-pad"
           selectTextOnFocus
           value={set.speed !== undefined ? toDisplaySpeed(set.speed, weightUnit) : undefined}
@@ -264,7 +296,8 @@ function SegmentRow({
             onUpdate({ speed: v === undefined ? 0 : fromDisplaySpeed(v, weightUnit) })
           }
           style={{
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.transparent,
+            minHeight: 44,
             borderRadius: 8,
             padding: 8,
             color: colors.text,
@@ -278,13 +311,15 @@ function SegmentRow({
       <View style={{ width: 58 }}>
         <DecimalInput
           placeholder="Incl."
+          accessibilityLabel={`Interval ${index + 1} incline`}
           keyboardType="decimal-pad"
           selectTextOnFocus
           value={set.incline}
           allowUndefined
           onValueChange={(v) => onUpdate({ incline: v ?? undefined })}
           style={{
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.transparent,
+            minHeight: 44,
             borderRadius: 8,
             padding: 8,
             color: colors.text,
@@ -295,11 +330,17 @@ function SegmentRow({
           }}
         />
       </View>
-      <Text style={{ color: colors.textMuted, fontSize: 11, width: 28 }}>
+      <Text style={{ color: colors.textMuted, fontSize: 12, width: 28 }}>
         {unit === "mph" ? "mph" : ""}
       </Text>
       {showRemove ? (
-        <TouchableOpacity onPress={onRemove}>
+        <TouchableOpacity
+          onPress={onRemove}
+          accessibilityRole="button"
+          accessibilityLabel={`Remove interval ${index + 1}`}
+          hitSlop={8}
+          style={{ minWidth: 28, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+        >
           <Text style={{ color: colors.danger, fontSize: 18, paddingHorizontal: 4 }}>×</Text>
         </TouchableOpacity>
       ) : (
@@ -317,5 +358,4 @@ const roundButtonStyle = {
   borderColor: colors.borderStrong,
   alignItems: "center" as const,
   justifyContent: "center" as const,
-  backgroundColor: colors.surfaceRaised,
 };

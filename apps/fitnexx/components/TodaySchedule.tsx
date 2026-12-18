@@ -1,14 +1,17 @@
 import { Text, View } from "react-native";
 import { useAppStore } from "../lib/store";
+import { plural } from "../lib/format";
 import { colors, fontSizes, spacing } from "../lib/theme";
 import type { WorkoutTemplate } from "../lib/types";
 import { AppButton, Card } from "./shared/ui";
 
 interface Props {
   onStartTemplate: (template: WorkoutTemplate) => void;
+  // Outlined when another button on the screen is the main action.
+  startVariant?: "primary" | "secondary";
 }
 
-export function TodaySchedule({ onStartTemplate }: Props) {
+export function TodaySchedule({ onStartTemplate, startVariant = "primary" }: Props) {
   const schedule = useAppStore((s) => s.schedule);
   const templates = useAppStore((s) => s.templates);
 
@@ -76,13 +79,14 @@ export function TodaySchedule({ onStartTemplate }: Props) {
           marginTop: spacing.xs,
         }}
       >
-        {schedule.name}{" "}
-        {template
-          ? `(${template.exercises.length} ${template.exercises.length === 1 ? "exercise" : "exercises"})`
-          : ""}
+        {schedule.name} {template ? `(${plural(template.exercises.length, "exercise")})` : ""}
       </Text>
       {template && (
-        <AppButton onPress={() => onStartTemplate(template)} style={{ marginTop: spacing.md }}>
+        <AppButton
+          onPress={() => onStartTemplate(template)}
+          variant={startVariant}
+          style={{ marginTop: spacing.md }}
+        >
           Start Workout
         </AppButton>
       )}

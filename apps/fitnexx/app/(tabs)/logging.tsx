@@ -1,27 +1,31 @@
+import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExerciseSuggestions } from "../../components/ExerciseSuggestions";
 import { CardioBlock } from "../../components/logging/CardioBlock";
 import { ExerciseBlock } from "../../components/logging/ExerciseBlock";
 import { ExercisePicker } from "../../components/logging/ExercisePicker";
-import { RestTimer } from "../../components/logging/RestTimer";
+import { REST_PRESETS, RestTimer, useRestTimer } from "../../components/logging/RestTimer";
 import { SessionCard } from "../../components/logging/SessionCard";
+import { OptionsSheet, SheetChip } from "../../components/logging/SetRow";
 import { TemplatePicker } from "../../components/logging/TemplatePicker";
 import { ScheduleSetup } from "../../components/ScheduleSetup";
+import { showDialog } from "../../components/shared/Dialog";
 import { ExerciseInfoSheet } from "../../components/shared/ExerciseInfoSheet";
 import { SegmentedControl } from "../../components/shared/SegmentedControl";
 import { useToast } from "../../components/shared/Toast";
-import { AppButton, AppTextInput, EmptyState, ScreenTitle } from "../../components/shared/ui";
+import { AppButton, EmptyState, ScreenTitle } from "../../components/shared/ui";
 import { TodaySchedule } from "../../components/TodaySchedule";
 import { detectPrs, detectSessionVolumePr } from "../../lib/analysis/prDetection";
 import { withoutCardio } from "../../lib/cardio";
 import { isExerciseAvailable } from "../../lib/gyms";
 import { useAppStore } from "../../lib/store";
 import { saveWorkoutAsTemplate } from "../../lib/templates";
-import { colors, spacing } from "../../lib/theme";
+import { plural } from "../../lib/format";
+import { colors, fontSizes, spacing } from "../../lib/theme";
 import type {
   ExerciseAsset,
   ExerciseEntry,
@@ -37,22 +41,55 @@ export default function LoggingScreen() {
   const workouts = useAppStore((s) => s.workouts);
   const addWorkout = useAppStore((s) => s.addWorkout);
   const currentGym = useAppStore((s) => s.currentGym);
+  const schedule = useAppStore((s) => s.schedule);
+  const templates = useAppStore((s) => s.templates);
+  const weightUnit = useAppStore((s) => s.weightUnit);
   const toast = useToast();
   const router = useRouter();
   const { equipment, byName } = useExerciseEquipment();
   const [title, setTitle] = useState("");
   const [exercises, setExercises] = useState<ExerciseEntry[]>([]);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
-  const [pickerKind, setPickerKind] = useState<"strength" | "cardio">("strength");
   const [showTemplatePicker, setShowTemplatePicker] = useState(false);
   const [showScheduleSetup, setShowScheduleSetup] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [view, setView] = useState<"log" | "history">("log");
   const [infoItem, setInfoItem] = useState<ExerciseAsset | null>(null);
   const [startTime] = useState(Date.now());
+  const [showOptions, setShowOptions] = useState(false);
+  // UI-only "set done" ticks, parallel to exercises[i].sets[j]; never saved.
+  const [done, setDone] = useState<boolean[][]>([]);
+  const restTimer = useRestTimer();
+
+  const toggleSetDone = (ei: number, si: number) => {
+    const next = !done[ei]?.[si];
+    setDone((d) => {
+      const copy = [...d];
+      const row = [...(copy[ei] ?? [])];
+      row[si] = next;
+      copy[ei] = row;
+      return copy;
+    });
+    if (next) restTimer.start();
+  };
+
+  const onSetRemoved = (ei: number, si: number) => {
+    setDone((d) => {
+      const copy = [...d];
+      copy[ei] = (copy[ei] ?? []).filter((_, j) => j !== si);
+      return copy;
+    });
+  };
+
+  const resetWorkout = () => {
+    setExercises([]);
+    setTitle("");
+    setDone([]);
+    restTimer.skip();
+  };
 
   const addExercise = (asset: ExerciseAsset) => {
-    const isCardioExercise = pickerKind === "cardio" || asset.category === "cardio";
+    const isCardioExercise = asset.category === "cardio";
     const newEntry: ExerciseEntry = isCardioExercise
       ? {
           exerciseName: asset.name,
@@ -98,6 +135,7 @@ export default function LoggingScreen() {
 
   const removeExercise = (index: number) => {
     setExercises((e) => e.filter((_, i) => i !== index));
+    setDone((d) => d.filter((_, i) => i !== index));
   };
 
   const calculateTotalVolume = (): number => {
@@ -106,7 +144,7 @@ export default function LoggingScreen() {
 
   const saveWorkout = async () => {
     if (exercises.length === 0) {
-      Alert.alert("Empty Workout", "Add at least one exercise.");
+      showDialog("Empty Workout", "Add at least one exercise.");
       return;
     }
 
@@ -140,26 +178,26 @@ export default function LoggingScreen() {
     const prCount = recentPrs.length;
     const sessionPr = detectSessionVolumePr(workouts, workout);
     if (prCount > 0) {
-      toast.showToast(`${prCount} new PR${prCount > 1 ? "s" : ""} detected!`, "pr");
+      toast.showToast(`${plural(prCount, "new PR")} detected!`, "pr");
     } else if (sessionPr) {
       toast.showToast("New session volume PR!", "pr");
     } else {
       toast.showToast("Workout saved!", "success");
     }
 
-    setExercises([]);
-    setTitle("");
+    resetWorkout();
   };
 
   const handleTemplateSelect = (template: WorkoutTemplate) => {
     const newExercises = template.exercises.map(addExerciseFromTemplate);
     setExercises(newExercises);
     setTitle(template.name);
+    setDone([]);
   };
 
   const saveAsTemplate = async () => {
     if (exercises.length === 0) {
-      Alert.alert("Empty Workout", "Add exercises first.");
+      showDialog("Empty Workout", "Add exercises first.");
       return;
     }
     const workout: Workout = {
@@ -171,361 +209,307 @@ export default function LoggingScreen() {
       totalVolume: 0,
     };
     await saveWorkoutAsTemplate(workout, title || "Untitled Template");
-    Alert.alert("Saved", "Template saved!");
+    showDialog("Saved", "Template saved!");
   };
 
+  // Mirrors TodaySchedule: when it shows its Start Workout button, that is the main action.
+  const todayEntry = schedule?.days.find((d) => d.dayOfWeek === new Date().getDay());
+  const hasScheduledStart = !!todayEntry && templates.some((t) => t.id === todayEntry.templateId);
+  const active = view === "log" && exercises.length > 0;
+  const setCount = exercises.reduce((a, ex) => a + ex.sets.length, 0);
+
+  const confirmDiscard = () =>
+    showDialog("Discard workout?", "Everything logged in this workout will be removed.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: resetWorkout },
+    ]);
+
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{
-        paddingTop: insets.top + 16,
-        paddingHorizontal: spacing.screen,
-        paddingBottom: 100,
-        gap: 12,
-      }}
-    >
-      <ScreenTitle>Workouts</ScreenTitle>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingTop: insets.top + 16,
+          paddingHorizontal: spacing.screen,
+          paddingBottom: active ? spacing.xl : 100,
+          gap: 12,
+        }}
+      >
+        <ScreenTitle>Workouts</ScreenTitle>
 
-      <SegmentedControl
-        options={[
-          { label: "Log", value: "log" },
-          { label: "History", value: "history" },
-        ]}
-        value={view}
-        onChange={setView}
-      />
+        <SegmentedControl
+          options={[
+            { label: "Log", value: "log" },
+            { label: "History", value: "history" },
+          ]}
+          value={view}
+          onChange={setView}
+        />
 
-      {view === "history" ? (
-        workouts.length === 0 ? (
-          <EmptyState
-            title="No workouts logged yet"
-            description="Switch to Log and start training."
-          />
-        ) : (
-          <View style={{ marginTop: 4 }}>
-            {workouts.map((workout, wi) => {
-              const isExpanded = expandedId === workout.id;
-              const prevWorkout = wi < workouts.length - 1 ? workouts[wi + 1] : null;
-              return (
-                <SessionCard
-                  key={workout.id}
-                  workout={workout}
-                  prevWorkout={prevWorkout}
-                  isExpanded={isExpanded}
-                  onToggle={() => setExpandedId(isExpanded ? null : workout.id)}
-                  onExercisePress={(name) => router.push(`/exercise/${encodeURIComponent(name)}`)}
-                />
-              );
-            })}
-          </View>
-        )
-      ) : (
-        <>
-          {currentGym && (
-            <View
-              style={{
-                backgroundColor: colors.surfaceRaised,
-                borderRadius: 10,
-                padding: 12,
-                borderWidth: 1,
-                borderColor: colors.success,
-              }}
-            >
-              <Text
-                style={{
-                  color: colors.success,
-                  fontSize: 13,
-                  fontWeight: "700",
-                }}
-              >
-                ✓ At {currentGym.name}
-              </Text>
-            </View>
-          )}
-
-          <TodaySchedule onStartTemplate={handleTemplateSelect} />
-
-          <TouchableOpacity
-            onPress={() => setShowScheduleSetup(true)}
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: 10,
-              padding: 14,
-              borderWidth: 1,
-              borderColor: colors.border,
-              alignItems: "center",
-            }}
-          >
-            <Text style={{ color: colors.brand, fontSize: 14, fontWeight: "600" }}>Schedule</Text>
-          </TouchableOpacity>
-
-          {exercises.length === 0 ? (
-            <View
-              style={{
-                alignItems: "center",
-                paddingVertical: 40,
-                paddingHorizontal: 24,
-              }}
-            >
-              <Text style={{ color: colors.text, fontSize: 22, fontWeight: "800" }}>
-                Ready to train?
-              </Text>
-              <Text
-                style={{
-                  color: colors.textSecondary,
-                  fontSize: 14,
-                  marginTop: 6,
-                  textAlign: "center",
-                }}
-              >
-                Add an exercise or load a template to get your sets in.
-              </Text>
-              <View style={{ flexDirection: "row", gap: 10, marginTop: 20 }}>
-                <AppButton
-                  onPress={() => {
-                    setPickerKind("strength");
-                    setShowExercisePicker(true);
-                  }}
-                >
-                  + Add Exercise
-                </AppButton>
-                <AppButton onPress={() => setShowTemplatePicker(true)} variant="secondary">
-                  Load Template
-                </AppButton>
-              </View>
-            </View>
+        {view === "history" ? (
+          workouts.length === 0 ? (
+            <EmptyState
+              title="No workouts logged yet"
+              description="Switch to Log and start training."
+            />
           ) : (
-            <>
-              <AppTextInput
-                placeholder="Workout title (optional)"
-                value={title}
-                onChangeText={setTitle}
-              />
-
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <TouchableOpacity
-                  onPress={() => setShowTemplatePicker(true)}
-                  style={{
-                    flex: 1,
-                    backgroundColor: colors.surface,
-                    borderRadius: 10,
-                    padding: 14,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: colors.brand,
-                      fontSize: 14,
-                      fontWeight: "600",
-                    }}
-                  >
-                    Load Template
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={saveAsTemplate}
-                  style={{
-                    flex: 1,
-                    backgroundColor: colors.surface,
-                    borderRadius: 10,
-                    padding: 14,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    alignItems: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: colors.warning,
-                      fontSize: 14,
-                      fontWeight: "600",
-                    }}
-                  >
-                    Save as Template
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <Text style={{ color: colors.textSecondary, fontSize: 13, fontWeight: "700" }}>
-                Strength
-              </Text>
-              {exercises.map((entry, i) => {
-                if (entry.kind === "cardio") return null;
-                const missing = needsUnavailableEquipment(entry, currentGym, equipment);
+            <View style={{ marginTop: 4 }}>
+              {workouts.map((workout, wi) => {
+                const isExpanded = expandedId === workout.id;
+                // Compare like with like: the last earlier session with the same title (Push vs Push).
+                const prevWorkout =
+                  workouts.slice(wi + 1).find((w) => w.title === workout.title) ?? null;
                 return (
-                  <View key={`${entry.exerciseName}-${i}`}>
-                    {missing && (
-                      <View
-                        style={{
-                          backgroundColor: colors.surfaceRaised,
-                          borderRadius: 8,
-                          padding: 8,
-                          marginBottom: 4,
-                          borderWidth: 1,
-                          borderColor: colors.warning,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: colors.warning,
-                            fontSize: 12,
-                            fontWeight: "600",
-                          }}
-                        >
-                          Needs {missing} - not at {currentGym?.name}
-                        </Text>
-                      </View>
-                    )}
-                    <ExerciseBlock
-                      entry={entry}
-                      exerciseIndex={i}
-                      onUpdateExercise={updateExercise}
-                      onRemoveExercise={removeExercise}
-                      asset={byName[entry.exerciseName.toLowerCase()]}
-                      onShowInfo={setInfoItem}
-                    />
-                  </View>
-                );
-              })}
-
-              <TouchableOpacity
-                onPress={() => {
-                  setPickerKind("strength");
-                  setShowExercisePicker(true);
-                }}
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 14,
-                  padding: 16,
-                  borderWidth: 1,
-                  borderColor: colors.brand,
-                  borderStyle: "dashed",
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.brand,
-                    fontSize: 15,
-                    fontWeight: "700",
-                  }}
-                >
-                  + Add Exercise
-                </Text>
-              </TouchableOpacity>
-
-              <Text
-                style={{
-                  color: colors.textSecondary,
-                  fontSize: 13,
-                  fontWeight: "700",
-                  marginTop: 8,
-                }}
-              >
-                Cardio
-              </Text>
-              {exercises.map((entry, i) => {
-                if (entry.kind !== "cardio") return null;
-                return (
-                  <CardioBlock
-                    key={`${entry.exerciseName}-${i}`}
-                    entry={entry}
-                    exerciseIndex={i}
-                    onUpdateExercise={updateExercise}
-                    onRemoveExercise={removeExercise}
-                    asset={byName[entry.exerciseName.toLowerCase()]}
-                    onShowInfo={setInfoItem}
+                  <SessionCard
+                    key={workout.id}
+                    workout={workout}
+                    prevWorkout={prevWorkout}
+                    isExpanded={isExpanded}
+                    onToggle={() => setExpandedId(isExpanded ? null : workout.id)}
+                    onExercisePress={(name) => router.push(`/exercise/${encodeURIComponent(name)}`)}
                   />
                 );
               })}
-
-              <TouchableOpacity
-                onPress={() => {
-                  setPickerKind("cardio");
-                  setShowExercisePicker(true);
-                }}
+            </View>
+          )
+        ) : (
+          <>
+            {currentGym && (
+              <View
                 style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 14,
-                  padding: 16,
+                  backgroundColor: colors.transparent,
+                  borderRadius: 10,
+                  padding: 12,
                   borderWidth: 1,
-                  borderColor: colors.brand,
-                  borderStyle: "dashed",
-                  alignItems: "center",
+                  borderColor: colors.success,
                 }}
               >
                 <Text
                   style={{
-                    color: colors.brand,
-                    fontSize: 15,
+                    color: colors.success,
+                    fontSize: 13,
                     fontWeight: "700",
                   }}
                 >
-                  + Add Cardio
+                  ✓ At {currentGym.name}
                 </Text>
-              </TouchableOpacity>
+              </View>
+            )}
 
-              <RestTimer />
+            <ExerciseSuggestions collapsed={exercises.length > 0} />
 
-              <AppButton
-                onPress={saveWorkout}
+            <TodaySchedule
+              onStartTemplate={handleTemplateSelect}
+              startVariant={exercises.length === 0 ? "primary" : "secondary"}
+            />
+
+            {exercises.length === 0 ? (
+              <View
                 style={{
-                  backgroundColor: colors.success,
-                  borderColor: colors.success,
-                  minHeight: 62,
-                  marginTop: 4,
+                  alignItems: "center",
+                  paddingVertical: 40,
+                  paddingHorizontal: 24,
                 }}
               >
-                <View style={{ alignItems: "center" }}>
-                  <Text
-                    style={{
-                      color: colors.onBrand,
-                      fontSize: 17,
-                      fontWeight: "800",
-                    }}
+                <Text style={{ color: colors.text, fontSize: 22, fontWeight: "800" }}>
+                  Ready to train?
+                </Text>
+                <Text
+                  style={{
+                    color: colors.textSecondary,
+                    fontSize: 14,
+                    marginTop: 6,
+                    textAlign: "center",
+                  }}
+                >
+                  Add an exercise or load a template to get your sets in.
+                </Text>
+                <View style={{ alignSelf: "stretch", gap: spacing.sm, marginTop: 20 }}>
+                  <AppButton
+                    variant={hasScheduledStart ? "secondary" : "primary"}
+                    onPress={() => setShowExercisePicker(true)}
                   >
-                    Save Workout
-                  </Text>
-                  <Text
-                    style={{
-                      color: colors.onBrand,
-                      fontSize: 13,
-                      marginTop: 2,
-                    }}
+                    Start workout
+                  </AppButton>
+                  <AppButton onPress={() => setShowTemplatePicker(true)} variant="ghost">
+                    <Text style={brandText}>Start from a template</Text>
+                  </AppButton>
+                  <AppButton
+                    onPress={() => setShowScheduleSetup(true)}
+                    variant="ghost"
+                    style={{ alignSelf: "center" }}
                   >
-                    {exercises.length} exercises | {formatVolume(calculateTotalVolume())} volume
-                  </Text>
+                    <Text style={[brandText, { fontWeight: "600" }]}>Edit schedule</Text>
+                  </AppButton>
                 </View>
-              </AppButton>
+              </View>
+            ) : (
+              <>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+                  <TextInput
+                    value={title}
+                    onChangeText={setTitle}
+                    placeholder="Untitled workout"
+                    placeholderTextColor={colors.textMuted}
+                    accessibilityLabel="Workout title"
+                    style={{
+                      flex: 1,
+                      minHeight: 44,
+                      color: colors.text,
+                      fontSize: 20,
+                      fontWeight: "700",
+                      padding: 0,
+                    }}
+                  />
+                  <TouchableOpacity
+                    onPress={() => setShowOptions(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Workout options"
+                    style={{
+                      width: 44,
+                      height: 44,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Ionicons name="ellipsis-horizontal" size={24} color={colors.textSecondary} />
+                  </TouchableOpacity>
+                </View>
 
-              <ExerciseSuggestions />
-            </>
-          )}
+                {exercises.map((entry, i) => {
+                  if (entry.kind === "cardio") {
+                    return (
+                      <CardioBlock
+                        key={`${entry.exerciseName}-${i}`}
+                        entry={entry}
+                        exerciseIndex={i}
+                        onUpdateExercise={updateExercise}
+                        onRemoveExercise={removeExercise}
+                        asset={byName[entry.exerciseName.toLowerCase()]}
+                        onShowInfo={setInfoItem}
+                      />
+                    );
+                  }
+                  const missing = needsUnavailableEquipment(entry, currentGym, equipment);
+                  return (
+                    <View key={`${entry.exerciseName}-${i}`}>
+                      {missing && (
+                        <View
+                          style={{
+                            backgroundColor: colors.transparent,
+                            borderRadius: 8,
+                            padding: 8,
+                            marginBottom: 4,
+                            borderWidth: 1,
+                            borderColor: colors.warning,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              color: colors.warning,
+                              fontSize: 12,
+                              fontWeight: "600",
+                            }}
+                          >
+                            Needs {missing} - not at {currentGym?.name}
+                          </Text>
+                        </View>
+                      )}
+                      <ExerciseBlock
+                        entry={entry}
+                        exerciseIndex={i}
+                        onUpdateExercise={updateExercise}
+                        onRemoveExercise={removeExercise}
+                        asset={byName[entry.exerciseName.toLowerCase()]}
+                        onShowInfo={setInfoItem}
+                        doneSets={done[i] ?? []}
+                        onToggleSetDone={(si) => toggleSetDone(i, si)}
+                        onSetRemoved={(si) => onSetRemoved(i, si)}
+                      />
+                    </View>
+                  );
+                })}
+
+                <AppButton variant="secondary" onPress={() => setShowExercisePicker(true)}>
+                  <Text style={brandText}>+ Add exercise</Text>
+                </AppButton>
+              </>
+            )}
+          </>
+        )}
+
+        <ExercisePicker
+          visible={showExercisePicker}
+          onSelect={addExercise}
+          onClose={() => setShowExercisePicker(false)}
+        />
+
+        <ExerciseInfoSheet item={infoItem} onClose={() => setInfoItem(null)} />
+
+        <TemplatePicker
+          visible={showTemplatePicker}
+          onSelect={handleTemplateSelect}
+          onClose={() => setShowTemplatePicker(false)}
+        />
+
+        <ScheduleSetup visible={showScheduleSetup} onClose={() => setShowScheduleSetup(false)} />
+
+        <OptionsSheet
+          visible={showOptions}
+          title="Workout options"
+          onClose={() => setShowOptions(false)}
+          options={[
+            { label: "Load template", onPress: () => setShowTemplatePicker(true) },
+            { label: "Save as template", onPress: saveAsTemplate },
+            { label: "Discard workout", destructive: true, onPress: confirmDiscard },
+          ]}
+        >
+          <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 8 }}>Rest time</Text>
+          <View style={{ flexDirection: "row", gap: 6, marginVertical: 8 }}>
+            {REST_PRESETS.map((p) => (
+              <SheetChip
+                key={p}
+                label={`${p}s`}
+                accessibilityLabel={`Rest ${p} seconds`}
+                selected={restTimer.duration === p}
+                onPress={() => restTimer.setDuration(p)}
+              />
+            ))}
+          </View>
+        </OptionsSheet>
+      </ScrollView>
+
+      {active && (
+        <>
+          <RestTimer timer={restTimer} />
+          <View
+            style={{
+              paddingHorizontal: spacing.screen,
+              paddingVertical: spacing.sm,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+              backgroundColor: colors.background,
+            }}
+          >
+            <AppButton onPress={saveWorkout} style={{ minHeight: 56 }}>
+              <View style={{ alignItems: "center" }}>
+                <Text style={{ color: colors.onBrand, fontSize: 17, fontWeight: "800" }}>
+                  Finish workout
+                </Text>
+                <Text style={{ color: colors.onBrand, fontSize: 13, marginTop: 2 }}>
+                  {plural(exercises.length, "exercise")} · {plural(setCount, "set")} ·{" "}
+                  {formatVolume(calculateTotalVolume())} {weightUnit}
+                </Text>
+              </View>
+            </AppButton>
+          </View>
         </>
       )}
-
-      <ExercisePicker
-        visible={showExercisePicker}
-        initialCategory={pickerKind === "cardio" ? "cardio" : undefined}
-        onSelect={addExercise}
-        onClose={() => setShowExercisePicker(false)}
-      />
-
-      <ExerciseInfoSheet item={infoItem} onClose={() => setInfoItem(null)} />
-
-      <TemplatePicker
-        visible={showTemplatePicker}
-        onSelect={handleTemplateSelect}
-        onClose={() => setShowTemplatePicker(false)}
-      />
-
-      <ScheduleSetup visible={showScheduleSetup} onClose={() => setShowScheduleSetup(false)} />
-    </ScrollView>
+    </View>
   );
 }
+
+const brandText = { color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" } as const;
 
 function formatVolume(v: number): string {
   if (v >= 1000) return `${(v / 1000).toFixed(1)}k`;

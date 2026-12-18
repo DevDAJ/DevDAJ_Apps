@@ -66,12 +66,13 @@ export function FilterDropdown({
           alignItems: "center",
           gap: spacing.sm,
           alignSelf: "flex-start",
-          backgroundColor: activeCount > 0 ? colors.brand : colors.surface,
+          backgroundColor: activeCount > 0 ? colors.brand : colors.transparent,
           borderWidth: 1,
           borderColor: activeCount > 0 ? colors.brand : colors.border,
           borderRadius: radii.md,
           paddingHorizontal: spacing.md,
           paddingVertical: spacing.sm,
+          minHeight: 44,
         }}
       >
         <Ionicons
@@ -120,7 +121,7 @@ export function FilterDropdown({
               <Text style={{ color: colors.text, fontSize: 18, fontWeight: "800" }}>
                 Filter exercises
               </Text>
-              <TouchableOpacity onPress={() => setOpen(false)}>
+              <TouchableOpacity onPress={() => setOpen(false)} hitSlop={12}>
                 <Text style={{ color: colors.brand, fontSize: 15 }}>Done</Text>
               </TouchableOpacity>
             </View>

@@ -1,10 +1,11 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BodyMap } from "../../components/muscle/BodyMap";
-import { MuscleDetail } from "../../components/muscle/MuscleDetail";
-import { Card, ScreenTitle, SectionLabel } from "../../components/shared/ui";
+import { MuscleDetail, TIER_HINT } from "../../components/muscle/MuscleDetail";
+import { HintedLabel } from "../../components/shared/InfoHint";
+import { AppButton, Card, EmptyState, ScreenTitle } from "../../components/shared/ui";
 import type { Muscle } from "../../constants/muscles";
 import { MUSCLE_COLORS } from "../../constants/muscles";
 import {
@@ -13,11 +14,13 @@ import {
 } from "../../lib/analysis/muscleAchievement";
 import { computeWeeklySets } from "../../lib/analysis/weeklySets";
 import { withoutCardio } from "../../lib/cardio";
+import { plural } from "../../lib/format";
 import { useAppStore } from "../../lib/store";
-import { colors, fontSizes, spacing } from "../../lib/theme";
+import { colors, spacing } from "../../lib/theme";
 
 export default function MuscleAnalysisScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const workouts = useAppStore((s) => s.workouts);
   const strengthWorkouts = useMemo(() => withoutCardio(workouts), [workouts]);
   const weightUnit = useAppStore((s) => s.weightUnit);
@@ -82,11 +85,11 @@ export default function MuscleAnalysisScreen() {
       <ScreenTitle>Muscles</ScreenTitle>
 
       {strengthWorkouts.length === 0 ? (
-        <View style={{ marginTop: 60, alignItems: "center" }}>
-          <Text style={{ color: colors.textMuted, fontSize: fontSizes.sm }}>
-            No workout data yet.
-          </Text>
-        </View>
+        <EmptyState
+          title="No muscle data yet"
+          description="Log a strength workout and your trained muscles will light up here."
+          action={<AppButton onPress={() => router.push("/logging")}>Log a workout</AppButton>}
+        />
       ) : (
         <>
           {/* Body Map */}
@@ -110,7 +113,7 @@ export default function MuscleAnalysisScreen() {
 
           {/* All Muscles List */}
           <Card>
-            <SectionLabel>All Muscles</SectionLabel>
+            <HintedLabel title="All Muscles" hint={TIER_HINT} />
             {sortedAchievements.map((ach) => (
               <View
                 key={ach.muscle}
@@ -141,8 +144,8 @@ export default function MuscleAnalysisScreen() {
                   >
                     {ach.muscle}
                   </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>
-                    {ach.lifetimeSets} sets
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                    {plural(ach.lifetimeSets, "set")}
                   </Text>
                 </View>
                 <Text style={{ fontSize: 16, marginRight: 8 }}>{ach.tierIcon}</Text>

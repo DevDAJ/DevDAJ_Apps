@@ -13,11 +13,14 @@ export function Toggle({
   return (
     <TouchableOpacity
       onPress={() => onValueChange(!value)}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
       activeOpacity={0.7}
       style={{
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
+        minHeight: 44,
         paddingVertical: spacing.md,
         borderBottomWidth: 1,
         borderBottomColor: colors.border,

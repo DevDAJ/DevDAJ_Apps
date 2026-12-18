@@ -2,7 +2,11 @@ import { Text, View } from "react-native";
 import { useAppStore } from "../../lib/store";
 import { computeStreak } from "../../lib/streak";
 import { colors, spacing } from "../../lib/theme";
-import { Card, SectionLabel } from "../shared/ui";
+import { Card } from "../shared/ui";
+import { HintedLabel } from "../shared/InfoHint";
+
+const HINT =
+  "How many days in a row you have logged a workout, counting back from today or yesterday.";
 
 export function StreakCard() {
   const workouts = useAppStore((s) => s.workouts);
@@ -10,7 +14,7 @@ export function StreakCard() {
 
   return (
     <Card>
-      <SectionLabel>Training Streak</SectionLabel>
+      <HintedLabel title="Training Streak" hint={HINT} />
       <View
         style={{
           flexDirection: "row",

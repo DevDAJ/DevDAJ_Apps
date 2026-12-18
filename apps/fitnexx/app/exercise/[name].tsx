@@ -11,6 +11,7 @@ import { getPlateauAdvice, getSetCommentary } from "../../lib/analysis/setCommen
 import { withoutCardio } from "../../lib/cardio";
 import { getRemoteExerciseByName } from "../../lib/exerciseDatabase";
 import { useAppStore } from "../../lib/store";
+import { plural } from "../../lib/format";
 import { colors, radii, spacing } from "../../lib/theme";
 import type { ExerciseAsset } from "../../lib/types";
 
@@ -167,7 +168,7 @@ export default function ExerciseDetailScreen() {
         </View>
         <View style={{ flexDirection: "row", gap: 16, marginTop: 12 }}>
           <View>
-            <Text style={{ color: colors.textMuted, fontSize: 11 }}>Confidence</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 12 }}>Confidence</Text>
             <Text
               style={{
                 color: trendColor,
@@ -180,7 +181,7 @@ export default function ExerciseDetailScreen() {
             </Text>
           </View>
           <View>
-            <Text style={{ color: colors.textMuted, fontSize: 11 }}>Sessions Since Progress</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 12 }}>Sessions Since Progress</Text>
             <Text
               style={{
                 color: trend.sessionsSinceProgress > 3 ? colors.danger : colors.text,
@@ -193,7 +194,7 @@ export default function ExerciseDetailScreen() {
             </Text>
           </View>
           <View>
-            <Text style={{ color: colors.textMuted, fontSize: 11 }}>Change</Text>
+            <Text style={{ color: colors.textMuted, fontSize: 12 }}>Change</Text>
             <Text
               style={{
                 color:
@@ -227,7 +228,7 @@ export default function ExerciseDetailScreen() {
             }}
           >
             {plateau.status === "static" ? "Static" : "General"} plateau -{" "}
-            {plateau.sessionsSinceProgress} sessions
+            {plural(plateau.sessionsSinceProgress, "session")}
           </Text>
           <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 6 }}>
             {getPlateauAdvice(plateau.status, plateau.sessionsSinceProgress)}
@@ -297,7 +298,7 @@ export default function ExerciseDetailScreen() {
 
       {/* Session History */}
       <Card>
-        <SectionLabel>HISTORY ({sessionHistory.length} sessions)</SectionLabel>
+        <SectionLabel>HISTORY ({plural(sessionHistory.length, "session")})</SectionLabel>
         {sessionHistory.length === 0 && (
           <Text style={{ color: colors.textMuted, fontSize: 13, marginTop: 8 }}>
             No sessions found for this exercise.
@@ -337,17 +338,17 @@ export default function ExerciseDetailScreen() {
                 </Text>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    {session.sets} sets
+                    {plural(session.sets, "set")}
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
                     {session.maxWeight}kg max
                   </Text>
                   <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                    {formatVolume(session.totalVolume)} vol
+                    {formatVolume(session.totalVolume)} volume
                   </Text>
                 </View>
               </View>
-              {session.prCount > 0 && <Badge label={`${session.prCount} PR`} variant="pr" />}
+              {session.prCount > 0 && <Badge label={plural(session.prCount, "PR")} variant="pr" />}
             </View>
           );
         })}

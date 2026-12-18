@@ -51,7 +51,12 @@ export function ExerciseInfoSheet({
                 >
                   {item.name}
                 </Text>
-                <TouchableOpacity onPress={onClose} hitSlop={8}>
+                <TouchableOpacity
+                  onPress={onClose}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  hitSlop={12}
+                >
                   <Ionicons name="close" size={22} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>

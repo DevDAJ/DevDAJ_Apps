@@ -1,11 +1,15 @@
 import { Text, View } from "react-native";
 import { colors, radii } from "../../lib/theme";
-import { Card, SectionLabel } from "../shared/ui";
+import { Card } from "../shared/ui";
+import { HintedLabel } from "../shared/InfoHint";
+
+const HINT =
+  "Compares your estimated 1-rep max on paired lifts over your last 5 sessions and lists pairs outside the usual ratio (OHP is overhead press, RDL is Romanian deadlift).";
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
-  ok: { bg: colors.surfaceRaised, fg: colors.success },
-  watch: { bg: colors.surfaceRaised, fg: colors.warning },
-  flag: { bg: colors.surfaceRaised, fg: colors.danger },
+  ok: { bg: colors.transparent, fg: colors.success },
+  watch: { bg: colors.transparent, fg: colors.warning },
+  flag: { bg: colors.transparent, fg: colors.danger },
 };
 
 const TREND_ARROW: Record<string, string> = {
@@ -26,7 +30,7 @@ export default function StrengthBalanceCard({
 }) {
   return (
     <Card>
-      <SectionLabel style={{ marginBottom: 10 }}>Strength Balance</SectionLabel>
+      <HintedLabel title="Strength Balance" hint={HINT} style={{ marginBottom: 10 }} />
 
       {findings.length === 0 ? (
         <Text style={{ color: colors.textMuted, fontSize: 13 }}>
@@ -78,12 +82,14 @@ export default function StrengthBalanceCard({
                     paddingVertical: 2,
                     borderRadius: radii.sm,
                     backgroundColor: st.bg,
+                    borderWidth: 1,
+                    borderColor: colors.border,
                   }}
                 >
                   <Text
                     style={{
                       color: st.fg,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: "700",
                       textTransform: "uppercase",
                     }}

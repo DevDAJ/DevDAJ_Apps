@@ -1,6 +1,11 @@
 import { Text, View } from "react-native";
+import { plural } from "../../lib/format";
 import { colors } from "../../lib/theme";
-import { Card, SectionLabel } from "../shared/ui";
+import { Card } from "../shared/ui";
+import { HintedLabel } from "../shared/InfoHint";
+
+const HINT =
+  "Your level grows with the total working sets you have ever logged, and the time to the next level uses your pace over the last 30 days.";
 
 export default function TrainingTimelineCard({
   tier,
@@ -21,7 +26,7 @@ export default function TrainingTimelineCard({
 
   return (
     <Card>
-      <SectionLabel style={{ marginBottom: 8 }}>Training Journey</SectionLabel>
+      <HintedLabel title="Training Journey" hint={HINT} style={{ marginBottom: 8 }} />
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View
@@ -31,7 +36,9 @@ export default function TrainingTimelineCard({
             borderRadius: 14,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: colors.brandMuted,
+            backgroundColor: colors.transparent,
+            borderWidth: 1,
+            borderColor: colors.borderStrong,
           }}
         >
           <Text style={{ color: colors.brand, fontSize: 14, fontWeight: "800" }}>
@@ -41,7 +48,7 @@ export default function TrainingTimelineCard({
         <View>
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: "800" }}>{tier}</Text>
           <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-            {lifetimeSets.toLocaleString()} lifetime sets
+            {lifetimeSets.toLocaleString()} lifetime {lifetimeSets === 1 ? "set" : "sets"}
           </Text>
         </View>
       </View>
@@ -67,7 +74,7 @@ export default function TrainingTimelineCard({
       <Text
         style={{
           color: colors.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           textAlign: "right",
           marginTop: 4,
         }}
@@ -78,7 +85,7 @@ export default function TrainingTimelineCard({
       {nextTier && (
         <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 6 }}>
           Next: <Text style={{ color: colors.text, fontWeight: "700" }}>{nextTier}</Text>
-          {weeksToNext != null && ` in ~${weeksToNext} weeks`}
+          {weeksToNext != null && ` in ~${plural(weeksToNext, "week")}`}
         </Text>
       )}
     </Card>

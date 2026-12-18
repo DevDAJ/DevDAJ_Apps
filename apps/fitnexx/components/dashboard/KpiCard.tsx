@@ -1,10 +1,13 @@
 import { Text, View } from "react-native";
-import { colors, fontSizes, radii, spacing } from "../../lib/theme";
+import { colors, fontSizes, spacing } from "../../lib/theme";
 import { Sparkline } from "../shared/Sparkline";
+import { HintedLabel } from "../shared/InfoHint";
+import { changePhrase } from "../shared/chartSummary";
 import { Card, SectionLabel } from "../shared/ui";
 
 export function KpiCard({
   title,
+  hint,
   value,
   subtitle,
   delta,
@@ -12,6 +15,7 @@ export function KpiCard({
   color = colors.brand,
 }: {
   title: string;
+  hint?: string;
   value: string;
   subtitle: string;
   delta?: { value: number; direction: "up" | "down" | "same" };
@@ -30,12 +34,10 @@ export function KpiCard({
       style={{
         flex: 1,
         minWidth: 140,
-        backgroundColor: colors.surfaceRaised,
-        borderRadius: radii.xl,
         padding: spacing.lg,
       }}
     >
-      <SectionLabel>{title}</SectionLabel>
+      {hint ? <HintedLabel title={title} hint={hint} /> : <SectionLabel>{title}</SectionLabel>}
       <Text
         style={{
           color: colors.text,
@@ -71,7 +73,12 @@ export function KpiCard({
           </Text>
         )}
         {sparkData && sparkData.length >= 2 && (
-          <Sparkline data={sparkData} color={color} width={80} height={32} />
+          <View
+            accessible
+            accessibilityLabel={`${title} per week over the last ${sparkData.length} weeks, ${changePhrase(sparkData)} in the latest week.`}
+          >
+            <Sparkline data={sparkData} color={color} width={80} height={32} />
+          </View>
         )}
       </View>
     </Card>

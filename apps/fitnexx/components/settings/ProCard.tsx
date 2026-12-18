@@ -1,12 +1,13 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Text, TouchableOpacity } from "react-native";
+import { Text, TouchableOpacity } from "react-native";
 
 import { purchasePro, restorePro } from "../../lib/payments";
 import { useAppStore } from "../../lib/store";
 import { colors } from "../../lib/theme";
 import { useAuth } from "../auth/AuthProvider";
 import { AppButton, Card, SectionLabel } from "../shared/ui";
+import { showDialog } from "../shared/Dialog";
 
 export function ProCard() {
   const router = useRouter();
@@ -25,7 +26,7 @@ export function ProCard() {
     try {
       const active = await action();
       await setIsPro(active);
-      Alert.alert(
+      showDialog(
         active ? "Pro active" : "No purchase found",
         active ? "Fitnexx Pro is ready." : "No active Pro subscription was found.",
       );
@@ -36,7 +37,7 @@ export function ProCard() {
         "userCancelled" in error &&
         error.userCancelled;
       if (!cancelled) {
-        Alert.alert("Purchase unavailable", error instanceof Error ? error.message : "Try again.");
+        showDialog("Purchase unavailable", error instanceof Error ? error.message : "Try again.");
       }
     } finally {
       setBusy(false);
@@ -50,7 +51,7 @@ export function ProCard() {
         gap: 12,
       }}
     >
-      <SectionLabel>Fitnexx Pro</SectionLabel>
+      <SectionLabel style={{ color: colors.warning }}>Fitnexx Pro</SectionLabel>
       <Text style={{ color: colors.text, fontSize: 18, fontWeight: "700" }}>
         {isPro ? "Pro is active" : "$3.99 per month"}
       </Text>
@@ -60,21 +61,12 @@ export function ProCard() {
           : "Use AI suggestions without managing provider keys. Cancel through your app store."}
       </Text>
       {!isPro ? (
-        <AppButton
-          disabled={busy}
-          onPress={() => void run(purchasePro)}
-          style={{
-            backgroundColor: colors.warning,
-            borderColor: colors.warning,
-          }}
-        >
-          <Text style={{ color: colors.onBrand, fontSize: 14, fontWeight: "800" }}>
-            {user && !isGuest
-              ? "Start Pro"
-              : isGuest
-                ? "Create an account to start Pro"
-                : "Sign in to start Pro"}
-          </Text>
+        <AppButton variant="secondary" disabled={busy} onPress={() => void run(purchasePro)}>
+          {user && !isGuest
+            ? "Start Pro"
+            : isGuest
+              ? "Create an account to start Pro"
+              : "Sign in to start Pro"}
         </AppButton>
       ) : null}
       <TouchableOpacity

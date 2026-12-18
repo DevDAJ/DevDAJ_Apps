@@ -12,6 +12,7 @@ import {
 import { loadExercises, searchRemoteExercises } from "../../lib/exerciseDatabase";
 import { isExerciseAvailable } from "../../lib/gyms";
 import { useAppStore } from "../../lib/store";
+import { plural } from "../../lib/format";
 import { colors, spacing } from "../../lib/theme";
 import type { ExerciseAsset, Gym } from "../../lib/types";
 import { ExerciseInfoSheet } from "../shared/ExerciseInfoSheet";
@@ -115,7 +116,7 @@ export function ExercisePicker({
             }}
           >
             <ScreenTitle style={{ fontSize: 20 }}>Add Exercise</ScreenTitle>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity onPress={onClose} hitSlop={12}>
               <Text style={{ color: colors.brand, fontSize: 16 }}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -129,10 +130,10 @@ export function ExercisePicker({
               fontSize: 15,
             }}
           />
-          <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 6 }}>
+          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 6 }}>
             {currentGym
-              ? `${filteredResults.length} of ${results.length} exercises`
-              : `${filteredResults.length} exercises`}
+              ? `${filteredResults.length} of ${plural(results.length, "exercise")}`
+              : plural(filteredResults.length, "exercise")}
           </Text>
           <View style={{ marginTop: 10 }}>
             <FilterDropdown
@@ -147,7 +148,7 @@ export function ExercisePicker({
             <View
               style={{
                 marginTop: 10,
-                backgroundColor: colors.surface,
+                backgroundColor: colors.transparent,
                 borderRadius: 10,
                 paddingHorizontal: 12,
                 borderWidth: 1,
@@ -275,7 +276,7 @@ export function ExercisePicker({
                     <Text
                       style={{
                         color: colors.textMuted,
-                        fontSize: 11,
+                        fontSize: 12,
                         marginTop: 1,
                         textTransform: "capitalize",
                       }}
@@ -286,8 +287,10 @@ export function ExercisePicker({
                 </View>
                 <TouchableOpacity
                   onPress={() => setInfoItem(item)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`About ${item.name}`}
                   hitSlop={8}
-                  style={{ padding: 6 }}
+                  style={{ padding: 10 }}
                 >
                   <Ionicons name="information-circle-outline" size={24} color={colors.textMuted} />
                 </TouchableOpacity>

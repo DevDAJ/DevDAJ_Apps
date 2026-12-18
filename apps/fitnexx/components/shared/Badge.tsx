@@ -24,7 +24,7 @@ export function Badge({ label, variant = "neutral" }: { label: string; variant?:
         alignSelf: "flex-start",
       }}
     >
-      <Text style={{ color: s.text, fontSize: 11, fontWeight: "700" }}>{label}</Text>
+      <Text style={{ color: s.text, fontSize: 12, fontWeight: "700" }}>{label}</Text>
     </View>
   );
 }

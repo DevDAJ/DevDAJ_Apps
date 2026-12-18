@@ -1,6 +1,10 @@
 import { Text, View } from "react-native";
 import { colors } from "../../lib/theme";
-import { Card, SectionLabel } from "../shared/ui";
+import { Card } from "../shared/ui";
+import { HintedLabel } from "../shared/InfoHint";
+
+const HINT =
+  "Your five exercises with the most total weight lifted (weight times reps) in the last 90 days.";
 
 export default function TopExercisesCard({
   data,
@@ -12,7 +16,7 @@ export default function TopExercisesCard({
 
   return (
     <Card>
-      <SectionLabel style={{ marginBottom: 12 }}>Top Exercises</SectionLabel>
+      <HintedLabel title="Top Exercises" hint={HINT} style={{ marginBottom: 12 }} />
       {items.map((d, i) => {
         const pct = d.totalVolume / maxVol;
         return (

@@ -1,108 +1,109 @@
 import * as Haptics from "expo-haptics";
-import { useEffect, useRef, useState } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
-import { colors } from "../../lib/theme";
-import { AppButton, Card, SectionLabel } from "../shared/ui";
+import { useEffect, useState } from "react";
+import { Text, View } from "react-native";
+import { colors, fontSizes, spacing } from "../../lib/theme";
+import { AppButton } from "../shared/ui";
 
-const PRESETS = [60, 90, 120, 180];
+export const REST_PRESETS = [60, 90, 120, 180];
 
-export function RestTimer() {
-  const [target, setTarget] = useState(90);
-  const [remaining, setRemaining] = useState(0);
-  const [running, setRunning] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+/** Rest countdown owned by the logging screen; keeps an end time so it stays right after backgrounding. */
+export function useRestTimer() {
+  const [duration, setDuration] = useState(90);
+  const [endsAt, setEndsAt] = useState<number | null>(null);
+  const [total, setTotal] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (running && remaining > 0) {
-      intervalRef.current = setInterval(() => {
-        setRemaining((r) => {
-          if (r <= 1) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            setRunning(false);
-            return 0;
-          }
-          return r - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [running, remaining]);
+    if (endsAt === null) return;
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= endsAt) {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setEndsAt(null);
+      }
+    }, 250);
+    return () => clearInterval(id);
+  }, [endsAt]);
 
-  const start = () => {
-    setRemaining(target);
-    setRunning(true);
+  return {
+    remaining: endsAt === null ? 0 : Math.max(0, Math.ceil((endsAt - now) / 1000)),
+    running: endsAt !== null,
+    duration,
+    total,
+    setDuration,
+    start: () => {
+      const t = Date.now();
+      setNow(t);
+      setTotal(duration);
+      setEndsAt(t + duration * 1000);
+    },
+    skip: () => setEndsAt(null),
+    add: (sec: number) => {
+      setEndsAt((e) => (e === null ? e : e + sec * 1000));
+      setTotal((x) => Math.max(1, x + sec));
+    },
   };
+}
 
-  const stop = () => {
-    setRunning(false);
-    setRemaining(0);
-  };
+export type RestTimerState = ReturnType<typeof useRestTimer>;
 
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
+/** Slim bar shown above the Finish bar while resting; hidden when idle. */
+export function RestTimer({ timer }: { timer: RestTimerState }) {
+  if (!timer.running) return null;
+  const minutes = Math.floor(timer.remaining / 60);
+  const seconds = timer.remaining % 60;
+  const progress = timer.total > 0 ? Math.min(1, timer.remaining / timer.total) : 0;
 
   return (
-    <Card>
-      <SectionLabel style={{ marginBottom: 10 }}>Rest Timer</SectionLabel>
-
-      {running ? (
-        <View style={{ alignItems: "center" }}>
-          <Text
-            style={{
-              color: remaining <= 10 ? colors.warning : colors.text,
-              fontSize: 48,
-              fontWeight: "800",
-              fontVariant: ["tabular-nums"],
-            }}
-          >
-            {minutes}:{seconds.toString().padStart(2, "0")}
-          </Text>
-          <AppButton onPress={stop} variant="danger" style={{ marginTop: 12, minHeight: 42 }}>
-            Stop
-          </AppButton>
-        </View>
-      ) : (
-        <View style={{ alignItems: "center" }}>
-          <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
-            {PRESETS.map((p) => (
-              <TouchableOpacity
-                key={p}
-                onPress={() => setTarget(p)}
-                style={{
-                  backgroundColor: target === p ? colors.brand : colors.surfaceRaised,
-                  borderRadius: 8,
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                  borderWidth: 1,
-                  borderColor: target === p ? colors.brand : colors.border,
-                }}
-              >
-                <Text
-                  style={{
-                    color: target === p ? colors.onBrand : colors.textSecondary,
-                    fontSize: 13,
-                    fontWeight: "600",
-                  }}
-                >
-                  {p}s
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+    <View
+      style={{
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+        backgroundColor: colors.background,
+      }}
+    >
+      <View style={{ height: 2, backgroundColor: colors.border }}>
+        <View style={{ height: 2, width: `${progress * 100}%`, backgroundColor: colors.brand }} />
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: spacing.screen,
+          gap: spacing.xs,
+        }}
+      >
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{
+            flex: 1,
+            color: timer.remaining <= 10 ? colors.warning : colors.text,
+            fontSize: fontSizes.md,
+            fontWeight: "700",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          Rest {minutes}:{seconds.toString().padStart(2, "0")}
+        </Text>
+        {[
+          { label: "−15s", a11y: "Rest 15 seconds less", onPress: () => timer.add(-15) },
+          { label: "+15s", a11y: "Rest 15 seconds more", onPress: () => timer.add(15) },
+          { label: "Skip", a11y: "Skip rest", onPress: timer.skip },
+        ].map((b) => (
           <AppButton
-            onPress={start}
-            style={{
-              backgroundColor: colors.success,
-              borderColor: colors.success,
-              minHeight: 44,
-            }}
+            key={b.label}
+            variant="ghost"
+            accessibilityLabel={b.a11y}
+            onPress={b.onPress}
+            style={{ minHeight: 44, paddingHorizontal: spacing.sm }}
           >
-            Start
+            <Text style={{ color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" }}>
+              {b.label}
+            </Text>
           </AppButton>
-        </View>
-      )}
-    </Card>
+        ))}
+      </View>
+    </View>
   );
 }

@@ -52,10 +52,12 @@ export function WaterCard() {
           <TouchableOpacity
             key={increment}
             onPress={() => addWater(increment)}
+            accessibilityRole="button"
+            accessibilityLabel={`Add ${increment} ml of water`}
             style={{
               flex: 1,
-              backgroundColor: colors.surfaceRaised,
-              borderRadius: radii.md,
+              backgroundColor: colors.transparent,
+              borderRadius: radii.full,
               padding: 12,
               alignItems: "center",
               borderWidth: 1,
@@ -72,8 +74,8 @@ export function WaterCard() {
             onPress={() => addWater(-ml)}
             style={{
               flex: 1,
-              backgroundColor: colors.surfaceRaised,
-              borderRadius: radii.md,
+              backgroundColor: colors.transparent,
+              borderRadius: radii.full,
               padding: 12,
               alignItems: "center",
               borderWidth: 1,

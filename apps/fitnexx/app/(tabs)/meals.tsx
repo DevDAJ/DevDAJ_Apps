@@ -5,7 +5,6 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Image,
   Modal,
@@ -21,8 +20,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../components/auth/AuthProvider";
 import { SegmentedControl } from "../../components/shared/SegmentedControl";
-import { ScreenTitle } from "../../components/shared/ui";
-import { calcTDEE, fmtWeight } from "../../lib/bodyMetrics";
+import { AppButton, ScreenTitle } from "../../components/shared/ui";
+import { calcTDEE } from "../../lib/bodyMetrics";
 import {
   analyzeFoodPhotoOnServer,
   drainFoodAnalysisQueue,
@@ -35,10 +34,11 @@ import {
   subscribeFoodAnalysisJobs,
 } from "../../lib/foodAnalysisQueue";
 import { calculateComponentTotals } from "../../lib/foodAnalysisCore";
+import { formatMacros } from "../../lib/format";
 import { useAppStore } from "../../lib/store";
-import { colors, spacing } from "../../lib/theme";
+import { dayKey } from "../../lib/streak";
+import { colors, fontSizes, radii, spacing } from "../../lib/theme";
 import type {
-  BodyMetrics,
   FoodAnalysisItem,
   FoodAnalysisJob,
   FoodAnalysisResult,
@@ -46,42 +46,7 @@ import type {
   MealTemplate,
 } from "../../lib/types";
 import { FoodComponentsEditor } from "../../components/food/FoodComponentsEditor";
-
-function estimateTimeToTarget(meals: Meal[], metrics: BodyMetrics): string | null {
-  if (!metrics.targetWeight || metrics.targetWeight === metrics.weight) return null;
-
-  const now = Date.now();
-  const TEN_DAYS = 10 * 24 * 60 * 60 * 1000;
-  const recentMeals = meals.filter((m) => now - new Date(m.date).getTime() <= TEN_DAYS);
-
-  if (recentMeals.length < 5) return null;
-
-  const totalCals = recentMeals.reduce((a, m) => a + m.calories, 0);
-  const firstDate = new Date(recentMeals[recentMeals.length - 1].date).getTime();
-  const lastDate = new Date(recentMeals[0].date).getTime();
-  const daySpan = Math.max(1, (lastDate - firstDate) / (24 * 60 * 60 * 1000));
-  const avgDailyCals = totalCals / daySpan;
-
-  const tdee = calcTDEE(metrics);
-  const dailyDeficit = tdee - avgDailyCals;
-  const weightDiff = Math.abs(metrics.targetWeight - metrics.weight);
-  const calPerKg = 7700;
-
-  if (dailyDeficit > 0 && metrics.targetWeight < metrics.weight) {
-    const days = (weightDiff * calPerKg) / dailyDeficit;
-    return `${Math.ceil(days)} days to lose ${weightDiff.toFixed(1)}kg`;
-  }
-  if (dailyDeficit < 0 && metrics.targetWeight > metrics.weight) {
-    const days = (weightDiff * calPerKg) / Math.abs(dailyDeficit);
-    return `${Math.ceil(days)} days to gain ${weightDiff.toFixed(1)}kg`;
-  }
-
-  return null;
-}
-
-function dayKey(d: Date): string {
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
+import { showDialog } from "../../components/shared/Dialog";
 
 function dayLabel(d: Date): string {
   const today = new Date();
@@ -178,7 +143,7 @@ function SwipeableRow({
           <Text
             style={{
               color: colors.text,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: "600",
               marginTop: 2,
             }}
@@ -209,7 +174,6 @@ export default function MealsScreen() {
   const meals = useAppStore((s) => s.meals);
   const mealTemplates = useAppStore((s) => s.mealTemplates);
   const bodyMetrics = useAppStore((s) => s.bodyMetrics);
-  const weightUnit = useAppStore((s) => s.weightUnit);
   const dailyCalorieGoal = useAppStore((s) => s.dailyCalorieGoal);
   const setDailyCalorieGoal = useAppStore((s) => s.setDailyCalorieGoal);
   const addMeal = useAppStore((s) => s.addMeal);
@@ -238,6 +202,7 @@ export default function MealsScreen() {
   const [scanningLock, setScanningLock] = useState(false);
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState("");
+  const [showAddFood, setShowAddFood] = useState(false);
 
   const [editMeal, setEditMeal] = useState<Meal | null>(null);
   const [eName, setEName] = useState("");
@@ -278,12 +243,6 @@ export default function MealsScreen() {
   }, [user, isGuest]);
 
   const latestMetrics = bodyMetrics[0] ?? null;
-  const isLbs = weightUnit === "lbs";
-
-  const timeEstimate = useMemo(
-    () => (latestMetrics ? estimateTimeToTarget(meals, latestMetrics) : null),
-    [meals, latestMetrics],
-  );
 
   const tdee = latestMetrics ? Math.round(calcTDEE(latestMetrics)) : null;
 
@@ -345,7 +304,7 @@ export default function MealsScreen() {
   ) => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== "granted") {
-      Alert.alert("Permission needed", "Camera access is required to take photos.");
+      showDialog("Permission needed", "Camera access is required to take photos.");
       return;
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -395,7 +354,7 @@ export default function MealsScreen() {
   const analyzePhoto = async () => {
     if (!lastPhotoUri) return;
     if (!user || isGuest) {
-      Alert.alert(
+      showDialog(
         isGuest ? "Account required" : "Sign in required",
         isGuest
           ? "Food analysis needs a free account. Your guest data comes with you."
@@ -426,7 +385,7 @@ export default function MealsScreen() {
         .catch(() => undefined);
     } catch (err) {
       setVisionStatus(null);
-      Alert.alert("Could not analyze photo", err instanceof Error ? err.message : "Try again.");
+      showDialog("Could not analyze photo", err instanceof Error ? err.message : "Try again.");
     } finally {
       setIsQueueing(false);
     }
@@ -470,7 +429,7 @@ export default function MealsScreen() {
       const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${data}.json`);
       const json = await res.json();
       if (json?.status !== 1 || !json.product?.product_name) {
-        Alert.alert("Not found", `No product for barcode ${data} in Open Food Facts.`);
+        showDialog("Not found", `No product for barcode ${data} in Open Food Facts.`);
         return;
       }
       const n = json.product.nutriments ?? {};
@@ -492,7 +451,7 @@ export default function MealsScreen() {
       setShowBarcodeScan(false);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {
-      Alert.alert("Lookup failed", "Could not reach Open Food Facts.");
+      showDialog("Lookup failed", "Could not reach Open Food Facts.");
     } finally {
       setScanningLock(false);
     }
@@ -501,7 +460,7 @@ export default function MealsScreen() {
   const saveMealEntry = async () => {
     const cals = parseInt(calories, 10) || 0;
     if (cals <= 0) {
-      Alert.alert("Missing calories", "Enter at least calories.");
+      showDialog("Missing calories", "Enter at least calories.");
       return;
     }
     const meal: Meal = {
@@ -537,7 +496,7 @@ export default function MealsScreen() {
   const saveAsTemplate = async () => {
     const cals = parseInt(calories, 10) || 0;
     if (cals <= 0) {
-      Alert.alert("Missing calories", "Enter at least calories.");
+      showDialog("Missing calories", "Enter at least calories.");
       return;
     }
     const template: MealTemplate = {
@@ -549,7 +508,7 @@ export default function MealsScreen() {
       fat: parseInt(fat, 10) || 0,
     };
     await addMealTemplate(template);
-    Alert.alert("Saved", "Saved for later!");
+    showDialog("Saved", "Saved for later!");
   };
 
   const loadTemplate = (t: MealTemplate) => {
@@ -584,7 +543,7 @@ export default function MealsScreen() {
     if (!editMeal) return;
     const cals = parseInt(eCals, 10) || 0;
     if (cals <= 0) {
-      Alert.alert("Missing calories", "Enter at least calories.");
+      showDialog("Missing calories", "Enter at least calories.");
       return;
     }
     await updateMeal(editMeal.id, {
@@ -600,7 +559,7 @@ export default function MealsScreen() {
   };
 
   const confirmDeleteMeal = (m: Meal) => {
-    Alert.alert("Delete meal?", m.name, [
+    showDialog("Delete meal?", m.name, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -611,7 +570,7 @@ export default function MealsScreen() {
   };
 
   const confirmDeleteTemplate = (t: MealTemplate) => {
-    Alert.alert("Delete saved meal?", t.name, [
+    showDialog("Delete saved meal?", t.name, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -626,6 +585,16 @@ export default function MealsScreen() {
     await setDailyCalorieGoal(g > 0 ? g : null);
     setEditingGoal(false);
   };
+
+  const calsLeft = dailyCalorieGoal ? dailyCalorieGoal - todayCals : null;
+  const addFoodOptions: { label: string; onPress: () => void; destructive?: boolean }[] = [
+    { label: "Take photo", onPress: () => void takePhotoInto(setImageUri, rememberPhoto) },
+    { label: "Choose from gallery", onPress: () => void pickImageInto(setImageUri, rememberPhoto) },
+    { label: "Scan barcode", onPress: () => setShowBarcodeScan(true) },
+    ...(imageUri
+      ? [{ label: "Remove photo", onPress: () => setImageUri(undefined), destructive: true }]
+      : []),
+  ];
 
   const progressPct = dailyCalorieGoal ? Math.min(100, (todayCals / dailyCalorieGoal) * 100) : 0;
   const barColor =
@@ -662,8 +631,8 @@ export default function MealsScreen() {
             {/* Today's progress */}
             <View
               style={{
-                backgroundColor: colors.surface,
-                borderRadius: 14,
+                backgroundColor: colors.transparent,
+                borderRadius: radii.xl,
                 padding: 16,
                 borderWidth: 1,
                 borderColor: colors.border,
@@ -676,25 +645,26 @@ export default function MealsScreen() {
                   alignItems: "center",
                 }}
               >
-                <Text
-                  style={{
-                    color: colors.text,
-                    fontSize: 18,
-                    fontWeight: "700",
-                  }}
-                >
-                  {todayCals}
+                <View style={{ flex: 1 }}>
                   <Text
                     style={{
-                      color: colors.textSecondary,
-                      fontSize: 14,
-                      fontWeight: "500",
+                      color: calsLeft != null && calsLeft < 0 ? colors.danger : colors.text,
+                      fontSize: fontSizes.lg,
+                      fontWeight: "800",
                     }}
                   >
-                    {" "}
-                    / {dailyCalorieGoal ?? "–"} kcal
+                    {calsLeft == null
+                      ? `${todayCals.toLocaleString()} kcal eaten today`
+                      : calsLeft >= 0
+                        ? `${calsLeft.toLocaleString()} kcal left`
+                        : `${(-calsLeft).toLocaleString()} kcal over`}
                   </Text>
-                </Text>
+                  {dailyCalorieGoal ? (
+                    <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 2 }}>
+                      {todayCals.toLocaleString()} of {dailyCalorieGoal.toLocaleString()} kcal eaten
+                    </Text>
+                  ) : null}
+                </View>
                 {editingGoal ? (
                   <View
                     style={{
@@ -710,8 +680,10 @@ export default function MealsScreen() {
                       autoFocus
                       placeholder={tdee != null ? `e.g. ${tdee}` : "e.g. 2500"}
                       placeholderTextColor={colors.textMuted}
+                      accessibilityLabel="Daily calorie goal in kcal"
                       style={{
-                        backgroundColor: colors.surfaceRaised,
+                        backgroundColor: colors.transparent,
+                        minHeight: 44,
                         borderRadius: 8,
                         paddingHorizontal: 10,
                         paddingVertical: 6,
@@ -723,7 +695,12 @@ export default function MealsScreen() {
                         textAlign: "center",
                       }}
                     />
-                    <TouchableOpacity onPress={saveGoal}>
+                    <TouchableOpacity
+                      onPress={saveGoal}
+                      accessibilityRole="button"
+                      accessibilityLabel="Save calorie goal"
+                      hitSlop={14}
+                    >
                       <Text
                         style={{
                           color: colors.brand,
@@ -741,6 +718,8 @@ export default function MealsScreen() {
                       setGoalDraft(dailyCalorieGoal ? String(dailyCalorieGoal) : "");
                       setEditingGoal(true);
                     }}
+                    accessibilityRole="button"
+                    hitSlop={14}
                   >
                     <Text
                       style={{
@@ -781,7 +760,12 @@ export default function MealsScreen() {
                       marginTop: 6,
                     }}
                   >
-                    Today: P{todayMacros.p}g C{todayMacros.c}g F{todayMacros.f}g
+                    Today:{" "}
+                    {formatMacros({
+                      protein: todayMacros.p,
+                      carbs: todayMacros.c,
+                      fat: todayMacros.f,
+                    })}
                   </Text>
                 </>
               ) : (
@@ -797,96 +781,13 @@ export default function MealsScreen() {
               )}
             </View>
 
-            {/* Weight snapshot */}
-            {latestMetrics ? (
-              <View
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 14,
-                  padding: 16,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <View>
-                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>Current</Text>
-                    <Text
-                      style={{
-                        color: colors.text,
-                        fontSize: 20,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {fmtWeight(latestMetrics.weight, isLbs)}
-                    </Text>
-                  </View>
-                  {latestMetrics.targetWeight != null && (
-                    <View style={{ alignItems: "center" }}>
-                      <Text style={{ color: colors.textMuted, fontSize: 12 }}>Target</Text>
-                      <Text
-                        style={{
-                          color: colors.success,
-                          fontSize: 20,
-                          fontWeight: "700",
-                        }}
-                      >
-                        {fmtWeight(latestMetrics.targetWeight, isLbs)}
-                      </Text>
-                    </View>
-                  )}
-                  <View style={{ alignItems: "flex-end" }}>
-                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>TDEE</Text>
-                    <Text
-                      style={{
-                        color: colors.text,
-                        fontSize: 20,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {tdee}
-                    </Text>
-                  </View>
-                </View>
-                {timeEstimate && (
-                  <Text
-                    style={{
-                      color: colors.brand,
-                      fontSize: 13,
-                      fontWeight: "600",
-                      marginTop: 8,
-                      textAlign: "center",
-                    }}
-                  >
-                    {timeEstimate}
-                  </Text>
-                )}
-                <TouchableOpacity
-                  onPress={() => router.navigate("/settings")}
-                  style={{ marginTop: 10, alignItems: "center" }}
-                >
-                  <Text
-                    style={{
-                      color: colors.brand,
-                      fontSize: 13,
-                      fontWeight: "600",
-                    }}
-                  >
-                    Update in Settings
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
+            {/* Body metrics prompt (current, target and TDEE live in Settings) */}
+            {!latestMetrics && (
               <TouchableOpacity
                 onPress={() => router.navigate("/settings")}
                 style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 14,
+                  backgroundColor: colors.transparent,
+                  borderRadius: radii.xl,
                   padding: 16,
                   borderWidth: 1,
                   borderColor: colors.brand,
@@ -924,7 +825,7 @@ export default function MealsScreen() {
               value={name}
               onChangeText={setName}
               style={{
-                backgroundColor: colors.surface,
+                backgroundColor: colors.transparent,
                 borderRadius: 10,
                 padding: 14,
                 color: colors.text,
@@ -944,7 +845,7 @@ export default function MealsScreen() {
                   value={servingG}
                   onChangeText={handleServingChange}
                   style={{
-                    backgroundColor: colors.surface,
+                    backgroundColor: colors.transparent,
                     borderRadius: 10,
                     padding: 10,
                     color: colors.text,
@@ -962,35 +863,35 @@ export default function MealsScreen() {
             <View style={{ flexDirection: "row", gap: 8 }}>
               {[
                 {
-                  label: "Cal",
+                  label: "Calories (kcal)",
                   value: calories,
                   set: manualSet(setCalories),
-                  placeholder: "0",
+                  placeholder: "e.g. 450",
                 },
                 {
-                  label: "Protein",
+                  label: "Protein (g)",
                   value: protein,
                   set: manualSet(setProtein),
-                  placeholder: "0g",
+                  placeholder: "e.g. 30",
                 },
                 {
-                  label: "Carbs",
+                  label: "Carbs (g)",
                   value: carbs,
                   set: manualSet(setCarbs),
-                  placeholder: "0g",
+                  placeholder: "e.g. 30",
                 },
                 {
-                  label: "Fat",
+                  label: "Fat (g)",
                   value: fat,
                   set: manualSet(setFat),
-                  placeholder: "0g",
+                  placeholder: "e.g. 30",
                 },
               ].map((f) => (
                 <View key={f.label} style={{ flex: 1 }}>
                   <Text
                     style={{
                       color: colors.textMuted,
-                      fontSize: 11,
+                      fontSize: 12,
                       marginBottom: 4,
                       textAlign: "center",
                     }}
@@ -1004,7 +905,7 @@ export default function MealsScreen() {
                     value={f.value}
                     onChangeText={f.set}
                     style={{
-                      backgroundColor: colors.surface,
+                      backgroundColor: colors.transparent,
                       borderRadius: 10,
                       padding: 12,
                       color: colors.text,
@@ -1018,74 +919,14 @@ export default function MealsScreen() {
               ))}
             </View>
 
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TouchableOpacity
-                onPress={() => takePhotoInto(setImageUri, rememberPhoto)}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.surface,
-                  borderRadius: 10,
-                  padding: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.brand,
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
-                  {imageUri ? "Retake Photo" : "Take Photo"}
+            <AppButton variant="secondary" onPress={() => setShowAddFood(true)}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Ionicons name="camera-outline" size={18} color={colors.brand} />
+                <Text style={{ color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" }}>
+                  {imageUri ? "Change photo" : "Add food from photo or barcode"}
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => pickImageInto(setImageUri, rememberPhoto)}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.surface,
-                  borderRadius: 10,
-                  padding: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.brand,
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
-                  {imageUri ? "Change Photo" : "Pick from Gallery"}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => setShowBarcodeScan(true)}
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: 10,
-                padding: 14,
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: "center",
-              }}
-            >
-              <Text
-                style={{
-                  color: colors.success,
-                  fontSize: 14,
-                  fontWeight: "600",
-                }}
-              >
-                Scan Barcode (Open Food Facts)
-              </Text>
-            </TouchableOpacity>
+              </View>
+            </AppButton>
 
             {imageUri && (
               <Image
@@ -1096,28 +937,15 @@ export default function MealsScreen() {
             )}
 
             {lastPhotoUri && (
-              <TouchableOpacity
+              <AppButton
+                variant="secondary"
                 onPress={() => void analyzePhoto()}
                 disabled={isQueueing}
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 10,
-                  padding: 14,
-                  borderWidth: 1,
-                  borderColor: colors.brand,
-                  alignItems: "center",
-                }}
               >
-                <Text
-                  style={{
-                    color: colors.brand,
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
+                <Text style={{ color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" }}>
                   {isQueueing ? (visionStatus ?? "Analyzing...") : "Analyze food photo"}
                 </Text>
-              </TouchableOpacity>
+              </AppButton>
             )}
 
             {visionStatus && !isQueueing && (
@@ -1135,7 +963,7 @@ export default function MealsScreen() {
             {analysisResult && analysisResult.components.length > 0 && (
               <View
                 style={{
-                  backgroundColor: colors.surface,
+                  backgroundColor: colors.transparent,
                   borderRadius: 10,
                   borderWidth: 1,
                   borderColor: colors.border,
@@ -1161,7 +989,7 @@ export default function MealsScreen() {
                   <Text style={{ color: colors.success, fontSize: 13, fontWeight: "700" }}>
                     Total {analyzedTotals.grams}g · {analyzedTotals.calories} kcal
                   </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                     {analysisResult.cacheHits} reused
                   </Text>
                 </View>
@@ -1199,7 +1027,7 @@ export default function MealsScreen() {
                   <View
                     key={job.id}
                     style={{
-                      backgroundColor: colors.surface,
+                      backgroundColor: colors.transparent,
                       borderRadius: 10,
                       padding: 14,
                       borderWidth: 1,
@@ -1225,9 +1053,8 @@ export default function MealsScreen() {
                             fontSize: 12,
                           }}
                         >
-                          {job.result.totals.grams}g | {job.result.totals.calories} cal | P
-                          {job.result.totals.protein} C{job.result.totals.carbs} F
-                          {job.result.totals.fat} (estimate, edit before saving)
+                          {job.result.totals.grams} g · {job.result.totals.calories} kcal ·{" "}
+                          {formatMacros(job.result.totals)} (estimate, edit before saving)
                         </Text>
                         <View
                           style={{
@@ -1244,15 +1071,18 @@ export default function MealsScreen() {
                             }}
                             style={{
                               flex: 1,
-                              backgroundColor: colors.brand,
                               borderRadius: 8,
                               padding: 10,
+                              minHeight: 44,
+                              justifyContent: "center",
                               alignItems: "center",
+                              borderWidth: 1,
+                              borderColor: colors.brand,
                             }}
                           >
                             <Text
                               style={{
-                                color: colors.onBrand,
+                                color: colors.brand,
                                 fontSize: 13,
                                 fontWeight: "700",
                               }}
@@ -1264,6 +1094,8 @@ export default function MealsScreen() {
                             onPress={() => void removeFoodAnalysisJob(job.id)}
                             style={{
                               padding: 10,
+                              minHeight: 44,
+                              justifyContent: "center",
                               alignItems: "center",
                             }}
                           >
@@ -1310,6 +1142,8 @@ export default function MealsScreen() {
                               flex: 1,
                               borderRadius: 8,
                               padding: 10,
+                              minHeight: 44,
+                              justifyContent: "center",
                               alignItems: "center",
                               borderWidth: 1,
                               borderColor: colors.brand,
@@ -1329,6 +1163,8 @@ export default function MealsScreen() {
                             onPress={() => void removeFoodAnalysisJob(job.id)}
                             style={{
                               padding: 10,
+                              minHeight: 44,
+                              justifyContent: "center",
                               alignItems: "center",
                             }}
                           >
@@ -1361,49 +1197,13 @@ export default function MealsScreen() {
               </View>
             )}
 
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <TouchableOpacity
-                onPress={saveMealEntry}
-                style={{
-                  flex: 2,
-                  backgroundColor: colors.success,
-                  borderRadius: 14,
-                  padding: 16,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.onBrand,
-                    fontSize: 16,
-                    fontWeight: "800",
-                  }}
-                >
-                  Save Meal
+            <View style={{ gap: spacing.xs }}>
+              <AppButton onPress={saveMealEntry}>Save Meal</AppButton>
+              <AppButton variant="ghost" onPress={saveAsTemplate}>
+                <Text style={{ color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" }}>
+                  Save as a favourite meal
                 </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={saveAsTemplate}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.surface,
-                  borderRadius: 14,
-                  padding: 16,
-                  borderWidth: 1,
-                  borderColor: colors.warning,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.warning,
-                    fontSize: 14,
-                    fontWeight: "700",
-                  }}
-                >
-                  Save for later
-                </Text>
-              </TouchableOpacity>
+              </AppButton>
             </View>
 
             {/* Saved Meals */}
@@ -1436,7 +1236,7 @@ export default function MealsScreen() {
                     onDelete={() => confirmDeleteTemplate(t)}
                     onPress={() => loadTemplate(t)}
                     style={{
-                      backgroundColor: colors.surface,
+                      backgroundColor: colors.transparent,
                       borderRadius: 10,
                       padding: 14,
                       borderWidth: 1,
@@ -1463,7 +1263,7 @@ export default function MealsScreen() {
                           marginTop: 2,
                         }}
                       >
-                        {t.calories} cal | P{t.protein} C{t.carbs} F{t.fat}
+                        {t.calories} kcal · {formatMacros(t)}
                       </Text>
                     </View>
                     <Text style={{ color: colors.brand, fontSize: 12 }}>Use</Text>
@@ -1518,7 +1318,7 @@ export default function MealsScreen() {
                         onDelete={() => confirmDeleteMeal(m)}
                         onPress={() => openEdit(m)}
                         style={{
-                          backgroundColor: colors.surface,
+                          backgroundColor: colors.transparent,
                           borderRadius: 10,
                           padding: 12,
                           borderWidth: 1,
@@ -1563,7 +1363,7 @@ export default function MealsScreen() {
                               fontSize: 12,
                             }}
                           >
-                            P{m.protein}g C{m.carbs}g F{m.fat}g
+                            {formatMacros(m)}
                           </Text>
                         </View>
                         <View style={{ alignItems: "flex-end" }}>
@@ -1579,7 +1379,7 @@ export default function MealsScreen() {
                           <Text
                             style={{
                               color: colors.brand,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: "600",
                             }}
                           >
@@ -1627,7 +1427,7 @@ export default function MealsScreen() {
               value={eName}
               onChangeText={setEName}
               style={{
-                backgroundColor: colors.surface,
+                backgroundColor: colors.transparent,
                 borderRadius: 10,
                 padding: 14,
                 color: colors.text,
@@ -1639,31 +1439,36 @@ export default function MealsScreen() {
 
             <View style={{ flexDirection: "row", gap: 8 }}>
               {[
-                { label: "Cal", value: eCals, set: setECals, placeholder: "0" },
                 {
-                  label: "Protein",
+                  label: "Calories (kcal)",
+                  value: eCals,
+                  set: setECals,
+                  placeholder: "e.g. 450",
+                },
+                {
+                  label: "Protein (g)",
                   value: eProtein,
                   set: setEProtein,
-                  placeholder: "0g",
+                  placeholder: "e.g. 30",
                 },
                 {
-                  label: "Carbs",
+                  label: "Carbs (g)",
                   value: eCarbs,
                   set: setECarbs,
-                  placeholder: "0g",
+                  placeholder: "e.g. 30",
                 },
                 {
-                  label: "Fat",
+                  label: "Fat (g)",
                   value: eFat,
                   set: setEFat,
-                  placeholder: "0g",
+                  placeholder: "e.g. 30",
                 },
               ].map((f) => (
                 <View key={f.label} style={{ flex: 1 }}>
                   <Text
                     style={{
                       color: colors.textMuted,
-                      fontSize: 11,
+                      fontSize: 12,
                       marginBottom: 4,
                       textAlign: "center",
                     }}
@@ -1677,7 +1482,7 @@ export default function MealsScreen() {
                     value={f.value}
                     onChangeText={f.set}
                     style={{
-                      backgroundColor: colors.surface,
+                      backgroundColor: colors.transparent,
                       borderRadius: 10,
                       padding: 12,
                       color: colors.text,
@@ -1692,50 +1497,20 @@ export default function MealsScreen() {
             </View>
 
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <TouchableOpacity
+              <AppButton
+                variant="secondary"
                 onPress={() => takePhotoInto(setEImageUri)}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.surface,
-                  borderRadius: 10,
-                  padding: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                }}
+                style={{ flex: 1 }}
               >
-                <Text
-                  style={{
-                    color: colors.brand,
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
-                  {eImageUri ? "Retake Photo" : "Take Photo"}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                {eImageUri ? "Retake Photo" : "Take Photo"}
+              </AppButton>
+              <AppButton
+                variant="secondary"
                 onPress={() => pickImageInto(setEImageUri)}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.surface,
-                  borderRadius: 10,
-                  padding: 14,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  alignItems: "center",
-                }}
+                style={{ flex: 1 }}
               >
-                <Text
-                  style={{
-                    color: colors.brand,
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
-                  {eImageUri ? "Change Photo" : "Pick from Gallery"}
-                </Text>
-              </TouchableOpacity>
+                {eImageUri ? "Change Photo" : "Pick from Gallery"}
+              </AppButton>
             </View>
 
             {eImageUri && (
@@ -1745,7 +1520,7 @@ export default function MealsScreen() {
                   style={{ width: 56, height: 56, borderRadius: 8 }}
                   resizeMode="cover"
                 />
-                <TouchableOpacity onPress={() => setEImageUri(undefined)}>
+                <TouchableOpacity onPress={() => setEImageUri(undefined)} hitSlop={14}>
                   <Text
                     style={{
                       color: colors.danger,
@@ -1760,55 +1535,78 @@ export default function MealsScreen() {
             )}
 
             <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
-              <TouchableOpacity
+              <AppButton
+                variant="secondary"
                 onPress={() => {
                   if (editMeal) relogMeal(editMeal);
                   setEditMeal(null);
                 }}
                 disabled={!editMeal}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.surface,
-                  borderRadius: 14,
-                  padding: 16,
-                  alignItems: "center",
-                  borderWidth: 1,
-                  borderColor: colors.warning,
-                }}
+                style={{ flex: 1 }}
               >
-                <Text
-                  style={{
-                    color: colors.warning,
-                    fontSize: 14,
-                    fontWeight: "700",
-                  }}
-                >
-                  Re-log today
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={saveEdit}
-                style={{
-                  flex: 1,
-                  backgroundColor: colors.brand,
-                  borderRadius: 14,
-                  padding: 16,
-                  alignItems: "center",
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.onBrand,
-                    fontSize: 16,
-                    fontWeight: "800",
-                  }}
-                >
-                  Save
-                </Text>
-              </TouchableOpacity>
+                Re-log today
+              </AppButton>
+              <AppButton onPress={saveEdit} style={{ flex: 1 }}>
+                Save
+              </AppButton>
             </View>
           </View>
         </View>
+      </Modal>
+
+      {/* Add food chooser (a sheet, since Android alerts show at most three buttons) */}
+      <Modal
+        visible={showAddFood}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setShowAddFood(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setShowAddFood(false)}
+          style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" }}
+        >
+          <View
+            onStartShouldSetResponder={() => true}
+            style={{
+              backgroundColor: colors.surfaceRaised,
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              padding: 20,
+              paddingBottom: insets.bottom + 20,
+              gap: 4,
+            }}
+          >
+            <Text style={{ color: colors.text, fontSize: fontSizes.lg, fontWeight: "800" }}>
+              Add food
+            </Text>
+            {addFoodOptions.map((o) => (
+              <AppButton
+                key={o.label}
+                variant="ghost"
+                onPress={() => {
+                  setShowAddFood(false);
+                  // iOS ignores a picker or modal presented while this sheet is still closing.
+                  setTimeout(o.onPress, 350);
+                }}
+                style={{ alignItems: "flex-start", paddingHorizontal: 0 }}
+              >
+                <Text
+                  style={{
+                    color: o.destructive ? colors.danger : colors.brand,
+                    fontSize: fontSizes.md,
+                    fontWeight: "700",
+                  }}
+                >
+                  {o.label}
+                </Text>
+              </AppButton>
+            ))}
+            <AppButton variant="secondary" onPress={() => setShowAddFood(false)}>
+              Cancel
+            </AppButton>
+          </View>
+        </TouchableOpacity>
       </Modal>
 
       {/* Barcode scanner */}
@@ -1830,7 +1628,7 @@ export default function MealsScreen() {
             <Text style={{ color: colors.text, fontSize: 16, fontWeight: "700" }}>
               Scan a barcode
             </Text>
-            <TouchableOpacity onPress={() => setShowBarcodeScan(false)}>
+            <TouchableOpacity onPress={() => setShowBarcodeScan(false)} hitSlop={14}>
               <Text style={{ color: colors.textSecondary, fontSize: 15 }}>Close</Text>
             </TouchableOpacity>
           </View>

@@ -200,6 +200,14 @@ interface BodyMapProps {
 
 export function BodyMap({ muscleData, onSelectMuscle, selectedMuscle }: BodyMapProps) {
   const [view, setView] = useState<"front" | "back">("front");
+  const top = [...muscleData]
+    .filter(([, d]) => d.weeklySets > 0)
+    .sort((a, b) => b[1].weeklySets - a[1].weeklySets)
+    .slice(0, 3)
+    .map(([m, d]) => `${m} ${Math.round(d.weeklySets * 10) / 10} sets a week`);
+  const summary = `Body map, ${view} view. ${
+    top.length ? `Most trained: ${top.join(", ")}.` : "No muscles trained recently."
+  }`;
 
   return (
     <View style={{ alignItems: "center" }}>
@@ -208,11 +216,16 @@ export function BodyMap({ muscleData, onSelectMuscle, selectedMuscle }: BodyMapP
           <TouchableOpacity
             key={v}
             onPress={() => setView(v)}
+            accessibilityRole="tab"
+            accessibilityLabel={`${v} view`}
+            accessibilityState={{ selected: view === v }}
             style={{
               paddingHorizontal: 20,
               paddingVertical: 8,
+              minHeight: 44,
+              justifyContent: "center",
               borderRadius: radii.full,
-              backgroundColor: view === v ? colors.brand : colors.surfaceRaised,
+              backgroundColor: view === v ? colors.brand : colors.transparent,
               borderWidth: 1,
               borderColor: view === v ? colors.brand : colors.borderStrong,
             }}
@@ -231,66 +244,68 @@ export function BodyMap({ muscleData, onSelectMuscle, selectedMuscle }: BodyMapP
         ))}
       </View>
 
-      <Svg width={MAP_WIDTH} height={MAP_HEIGHT} viewBox={`0 0 ${VW} ${VH}`}>
-        <Rect
-          x="0"
-          y="0"
-          width={VW}
-          height={VH}
-          fill="transparent"
-          onPress={() => onSelectMuscle(null)}
-        />
-        {/* Adductors (mapped to Quads for display) */}
-        {view === "front" &&
-          ADDUCTOR_PATHS_FRONT.map((d) => {
-            const data = muscleData.get("Quads");
-            const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
-            const color = MUSCLE_COLORS.Quads || colors.textMuted;
-            const isSelected = selectedMuscle === "Quads";
-            return (
-              <Path
-                key={d}
-                d={d}
-                fill={color}
-                opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
-                stroke={isSelected ? colors.text : colors.border}
-                strokeWidth={isSelected ? 2 : 0.5}
-                onPress={() => onSelectMuscle("Quads")}
-              />
-            );
-          })}
-
-        {MUSCLE_GROUPS.map((group) => {
-          const paths = view === "front" ? group.front : group.back;
-          if (!paths) return null;
-
-          const data = muscleData.get(group.muscle);
-          const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
-          const baseColor = MUSCLE_COLORS[group.muscle] || colors.textMuted;
-          const isSelected = selectedMuscle === group.muscle;
-
-          return (
-            <G
-              key={group.muscle}
-              transform={
-                group.muscle === "Calves" && view === "front" ? "translate(0, -90)" : undefined
-              }
-            >
-              {paths.map((d, i) => (
+      <View accessible accessibilityLabel={summary}>
+        <Svg width={MAP_WIDTH} height={MAP_HEIGHT} viewBox={`0 0 ${VW} ${VH}`}>
+          <Rect
+            x="0"
+            y="0"
+            width={VW}
+            height={VH}
+            fill="transparent"
+            onPress={() => onSelectMuscle(null)}
+          />
+          {/* Adductors (mapped to Quads for display) */}
+          {view === "front" &&
+            ADDUCTOR_PATHS_FRONT.map((d) => {
+              const data = muscleData.get("Quads");
+              const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
+              const color = MUSCLE_COLORS.Quads || colors.textMuted;
+              const isSelected = selectedMuscle === "Quads";
+              return (
                 <Path
-                  key={`${group.muscle}-${i}`}
+                  key={d}
                   d={d}
-                  fill={baseColor}
+                  fill={color}
                   opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
                   stroke={isSelected ? colors.text : colors.border}
                   strokeWidth={isSelected ? 2 : 0.5}
-                  onPress={() => onSelectMuscle(group.muscle)}
+                  onPress={() => onSelectMuscle("Quads")}
                 />
-              ))}
-            </G>
-          );
-        })}
-      </Svg>
+              );
+            })}
+
+          {MUSCLE_GROUPS.map((group) => {
+            const paths = view === "front" ? group.front : group.back;
+            if (!paths) return null;
+
+            const data = muscleData.get(group.muscle);
+            const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
+            const baseColor = MUSCLE_COLORS[group.muscle] || colors.textMuted;
+            const isSelected = selectedMuscle === group.muscle;
+
+            return (
+              <G
+                key={group.muscle}
+                transform={
+                  group.muscle === "Calves" && view === "front" ? "translate(0, -90)" : undefined
+                }
+              >
+                {paths.map((d, i) => (
+                  <Path
+                    key={`${group.muscle}-${i}`}
+                    d={d}
+                    fill={baseColor}
+                    opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
+                    stroke={isSelected ? colors.text : colors.border}
+                    strokeWidth={isSelected ? 2 : 0.5}
+                    onPress={() => onSelectMuscle(group.muscle)}
+                  />
+                ))}
+              </G>
+            );
+          })}
+        </Svg>
+      </View>
     </View>
   );
 }

@@ -14,7 +14,7 @@ export function SegmentedControl<T extends string>({
     <View
       style={{
         flexDirection: "row",
-        backgroundColor: colors.surface,
+        backgroundColor: colors.transparent,
         borderRadius: radii.md,
         padding: spacing.xs,
         borderWidth: 1,
@@ -27,8 +27,12 @@ export function SegmentedControl<T extends string>({
           <TouchableOpacity
             key={o.value}
             onPress={() => onChange(o.value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             style={{
               flex: 1,
+              minHeight: 44,
+              justifyContent: "center",
               paddingVertical: 9,
               borderRadius: radii.sm,
               alignItems: "center",

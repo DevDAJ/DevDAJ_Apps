@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useAppStore } from "../lib/store";
-import { colors, spacing } from "../lib/theme";
+import { plural } from "../lib/format";
+import { colors, radii, spacing } from "../lib/theme";
 import type { Schedule, ScheduleDay, ScheduleSplit } from "../lib/types";
 import { AppButton, Card, SectionLabel } from "./shared/ui";
 
@@ -90,7 +91,7 @@ export function ScheduleSetup({ visible, onClose }: Props) {
             <Text style={{ color: colors.text, fontSize: 20, fontWeight: "800" }}>
               Set Up Schedule
             </Text>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity onPress={onClose} hitSlop={12}>
               <Text style={{ color: colors.textSecondary, fontSize: 16 }}>Close</Text>
             </TouchableOpacity>
           </View>
@@ -102,8 +103,8 @@ export function ScheduleSetup({ visible, onClose }: Props) {
                 key={preset.split}
                 onPress={() => handlePreset(preset)}
                 style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: 14,
+                  backgroundColor: colors.transparent,
+                  borderRadius: radii.xl,
                   padding: 16,
                   borderWidth: 1,
                   borderColor:
@@ -154,10 +155,14 @@ export function ScheduleSetup({ visible, onClose }: Props) {
                       key={day}
                       onPress={() => setSelectedDay(selectedDay === day ? null : day)}
                       style={{
-                        backgroundColor: selectedDay === day ? colors.brand : colors.surfacePressed,
+                        backgroundColor: selectedDay === day ? colors.brand : colors.transparent,
+                        borderWidth: 1,
+                        borderColor: selectedDay === day ? colors.brand : colors.border,
                         borderRadius: 8,
                         padding: 8,
                         minWidth: 44,
+                        minHeight: 44,
+                        justifyContent: "center",
                         alignItems: "center",
                       }}
                     >
@@ -174,7 +179,7 @@ export function ScheduleSetup({ visible, onClose }: Props) {
                         <Text
                           style={{
                             color: colors.brand,
-                            fontSize: 9,
+                            fontSize: 12,
                             marginTop: 2,
                           }}
                         >
@@ -212,7 +217,7 @@ export function ScheduleSetup({ visible, onClose }: Props) {
                         setSelectedDay(null);
                       }}
                       style={{
-                        backgroundColor: colors.surfacePressed,
+                        backgroundColor: colors.transparent,
                         borderRadius: 8,
                         padding: 12,
                         borderWidth: 1,
@@ -225,7 +230,7 @@ export function ScheduleSetup({ visible, onClose }: Props) {
                     >
                       <Text style={{ color: colors.text, fontSize: 14 }}>{t.name}</Text>
                       <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-                        {t.exercises.length} exercises
+                        {plural(t.exercises.length, "exercise")}
                       </Text>
                     </TouchableOpacity>
                   ))}

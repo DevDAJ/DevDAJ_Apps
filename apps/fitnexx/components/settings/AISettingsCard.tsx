@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 
 import { clearLegacyAIKeys, getAIModels, saveAIConfiguration, type AISettings } from "../../lib/ai";
 import { storage } from "../../lib/storage";
@@ -9,6 +9,7 @@ import { colors } from "../../lib/theme";
 import { useAuth } from "../auth/AuthProvider";
 import { AppButton, Card, SectionLabel } from "../shared/ui";
 import { Autocomplete } from "./Autocomplete";
+import { showDialog } from "../shared/Dialog";
 
 export function AISettingsCard() {
   const router = useRouter();
@@ -50,9 +51,9 @@ export function AISettingsCard() {
   const save = async () => {
     try {
       await saveAIConfiguration(settings);
-      Alert.alert("Saved", "This model is used for AI suggestions.");
+      showDialog("Saved", "This model is used for AI suggestions.");
     } catch (error) {
-      Alert.alert("Could not save", error instanceof Error ? error.message : "Try again.");
+      showDialog("Could not save", error instanceof Error ? error.message : "Try again.");
     }
   };
 
@@ -78,7 +79,7 @@ export function AISettingsCard() {
           onPress={() => (user && !isGuest ? void signOut() : router.push("/auth"))}
           style={{
             alignItems: "center",
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.transparent,
             borderColor: colors.border,
             borderRadius: 10,
             borderWidth: 1,
@@ -125,7 +126,7 @@ export function AISettingsCard() {
                 onPress={() => setAttempt((value) => value + 1)}
                 style={{
                   alignItems: "center",
-                  backgroundColor: colors.surfaceRaised,
+                  backgroundColor: colors.transparent,
                   borderColor: colors.border,
                   borderRadius: 10,
                   borderWidth: 1,

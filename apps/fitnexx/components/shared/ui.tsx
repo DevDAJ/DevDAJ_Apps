@@ -38,9 +38,9 @@ export function Card({ style, ...props }: ViewProps) {
     <View
       style={[
         {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.transparent,
           borderColor: colors.border,
-          borderRadius: radii.lg,
+          borderRadius: radii.xl,
           borderWidth: 1,
           padding: spacing.lg,
         },
@@ -83,7 +83,7 @@ export function AppButton({
 }) {
   const variantStyle = {
     primary: { backgroundColor: colors.brand, borderColor: colors.brand },
-    secondary: { backgroundColor: colors.surfaceRaised, borderColor: colors.borderStrong },
+    secondary: { backgroundColor: colors.transparent, borderColor: colors.borderStrong },
     ghost: { backgroundColor: colors.transparent, borderColor: colors.transparent },
     danger: { backgroundColor: colors.dangerSolid, borderColor: colors.dangerSolid },
   }[variant];
@@ -99,7 +99,7 @@ export function AppButton({
           minHeight: 48,
           alignItems: "center",
           justifyContent: "center",
-          borderRadius: radii.md,
+          borderRadius: radii.full,
           borderWidth: 1,
           paddingHorizontal: spacing.lg,
           opacity: disabled ? 0.5 : 1,
@@ -129,9 +129,9 @@ export function AppTextInput({ style, ...props }: TextInputProps) {
         {
           minHeight: 48,
           color: colors.text,
-          backgroundColor: colors.surface,
+          backgroundColor: colors.transparent,
           borderColor: colors.border,
-          borderRadius: radii.md,
+          borderRadius: radii.lg,
           borderWidth: 1,
           fontSize: fontSizes.md,
           paddingHorizontal: spacing.md,

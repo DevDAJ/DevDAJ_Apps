@@ -36,6 +36,7 @@ import { computeWeeklySets } from "../../lib/analysis/weeklySets";
 import { withoutCardio } from "../../lib/cardio";
 import { useAppStore } from "../../lib/store";
 import { dayKey } from "../../lib/streak";
+import { plural } from "../../lib/format";
 import { colors, spacing } from "../../lib/theme";
 import type { DailySummary } from "../../lib/types";
 
@@ -126,7 +127,7 @@ export default function DashboardScreen() {
         <Card>
           <EmptyState
             title="Training insights"
-            description={`Log ${workoutsToGo} more strength ${workoutsToGo === 1 ? "workout" : "workouts"} to see PRs, volume and muscle trends.`}
+            description={`Log ${plural(workoutsToGo, "more strength workout")} to see PRs, volume and muscle trends.`}
           />
         </Card>
       ) : (
@@ -135,6 +136,7 @@ export default function DashboardScreen() {
           <View style={{ flexDirection: "row", gap: 10 }}>
             <KpiCard
               title="PRs"
+              hint="Personal records (your best lift so far on an exercise) set in the last 30 days, compared with the 30 days before."
               value={`${prCount30d}`}
               subtitle="last 30 days"
               delta={calcDelta(prCount30d, prCountPrev)}
@@ -143,6 +145,7 @@ export default function DashboardScreen() {
             />
             <KpiCard
               title="Volume"
+              hint="Total weight lifted (weight times reps) in the last 30 days, compared with the 30 days before."
               value={formatVolume(volume30d)}
               subtitle="last 30 days"
               delta={calcDelta(volume30d, volumePrev)}
@@ -152,6 +155,7 @@ export default function DashboardScreen() {
           </View>
           <KpiCard
             title="Weekly Sets"
+            hint="The average number of sets per week across the muscles you trained in the last 30 days, where a muscle that only helps in an exercise gets half a set."
             value={avgWeeklySets.toFixed(1)}
             subtitle="sets per muscle each week"
             delta={{ value: 0, direction: "same" }}

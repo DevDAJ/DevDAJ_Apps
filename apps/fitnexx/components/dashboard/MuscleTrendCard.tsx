@@ -1,7 +1,11 @@
 import { Text, View } from "react-native";
 import Svg, { Line, Polygon, Text as SvgText } from "react-native-svg";
 import { colors } from "../../lib/theme";
-import { Card, SectionLabel } from "../shared/ui";
+import { Card } from "../shared/ui";
+import { HintedLabel } from "../shared/InfoHint";
+
+const HINT =
+  "Sets per week for your five most trained muscles over the last 90 days, where a muscle that only helps in an exercise gets half a set.";
 
 export default function MuscleTrendCard({
   data,
@@ -17,7 +21,7 @@ export default function MuscleTrendCard({
   if (data.length < 2) {
     return (
       <Card>
-        <SectionLabel>Muscle Trend</SectionLabel>
+        <HintedLabel title="Muscle Trend" hint={HINT} />
         <Text style={{ color: colors.textMuted, fontSize: 14, marginTop: 10 }}>
           Not enough data yet.
         </Text>
@@ -61,55 +65,60 @@ export default function MuscleTrendCard({
   };
 
   const labelIndices = [0, Math.floor(data.length / 2), data.length - 1];
+  const summary = `Sets per week by muscle over the last ${data.length} weeks. Most trained: ${top5.join(", ") || "none"}.`;
 
   return (
     <Card>
-      <SectionLabel style={{ marginBottom: 8 }}>Muscle Trend</SectionLabel>
-      <Svg width={W} height={H}>
-        <Line
-          x1={pad}
-          y1={H - pad}
-          x2={W - pad}
-          y2={H - pad}
-          stroke={colors.borderStrong}
-          strokeWidth={1}
-        />
-        {layerKeys.map((key, li) => {
-          const color = layerColors[li];
-          const topPts: string[] = [];
-          const botPts: string[] = [];
-          for (let i = 0; i < data.length; i++) {
-            const x = pad + (i / (data.length - 1)) * cw;
-            const base = layerValues(i)[li];
-            const val =
-              li === layerKeys.length - 1 ? data[i].muscles.Other || 0 : data[i].muscles[key] || 0;
-            const bot = H - pad - (maxTotal > 0 ? (base / maxTotal) * ch : 0);
-            const top = H - pad - (maxTotal > 0 ? ((base + val) / maxTotal) * ch : 0);
-            topPts.push(`${x},${top}`);
-            botPts.unshift(`${x},${bot}`);
-          }
-          return (
-            <Polygon
-              key={key}
-              points={`${topPts.join(" ")} ${botPts.join(" ")}`}
-              fill={color}
-              opacity={0.7}
-            />
-          );
-        })}
-        {labelIndices.map((i) => (
-          <SvgText
-            key={i}
-            x={pad + (i / (data.length - 1)) * cw}
-            y={H - 8}
-            fill={colors.textMuted}
-            fontSize={10}
-            textAnchor="middle"
-          >
-            {data[i].label}
-          </SvgText>
-        ))}
-      </Svg>
+      <HintedLabel title="Muscle Trend" hint={HINT} style={{ marginBottom: 8 }} />
+      <View accessible accessibilityLabel={summary}>
+        <Svg width={W} height={H}>
+          <Line
+            x1={pad}
+            y1={H - pad}
+            x2={W - pad}
+            y2={H - pad}
+            stroke={colors.borderStrong}
+            strokeWidth={1}
+          />
+          {layerKeys.map((key, li) => {
+            const color = layerColors[li];
+            const topPts: string[] = [];
+            const botPts: string[] = [];
+            for (let i = 0; i < data.length; i++) {
+              const x = pad + (i / (data.length - 1)) * cw;
+              const base = layerValues(i)[li];
+              const val =
+                li === layerKeys.length - 1
+                  ? data[i].muscles.Other || 0
+                  : data[i].muscles[key] || 0;
+              const bot = H - pad - (maxTotal > 0 ? (base / maxTotal) * ch : 0);
+              const top = H - pad - (maxTotal > 0 ? ((base + val) / maxTotal) * ch : 0);
+              topPts.push(`${x},${top}`);
+              botPts.unshift(`${x},${bot}`);
+            }
+            return (
+              <Polygon
+                key={key}
+                points={`${topPts.join(" ")} ${botPts.join(" ")}`}
+                fill={color}
+                opacity={0.7}
+              />
+            );
+          })}
+          {labelIndices.map((i) => (
+            <SvgText
+              key={i}
+              x={pad + (i / (data.length - 1)) * cw}
+              y={H - 8}
+              fill={colors.textMuted}
+              fontSize={12}
+              textAnchor="middle"
+            >
+              {data[i].label}
+            </SvgText>
+          ))}
+        </Svg>
+      </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
         {layerKeys.map((key, li) => (
           <View key={key} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -121,7 +130,7 @@ export default function MuscleTrendCard({
                 backgroundColor: layerColors[li],
               }}
             />
-            <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{key}</Text>
+            <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{key}</Text>
           </View>
         ))}
       </View>

@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { callAI } from "../lib/ai";
 import { getScoreColor } from "../lib/analysis/hypertrophyScore";
 import { suggestExercises } from "../lib/analysis/suggestions";
 import { useAppStore } from "../lib/store";
+import { plural } from "../lib/format";
 import { colors, fontSizes, radii, spacing } from "../lib/theme";
 import type { ExerciseSuggestion } from "../lib/types";
+import { showDialog } from "./shared/Dialog";
 import { AppButton, Card, SectionLabel } from "./shared/ui";
 
-export function ExerciseSuggestions() {
+/** `collapsed` shows a one-line summary (used mid-workout) that expands on tap. */
+export function ExerciseSuggestions({ collapsed = false }: { collapsed?: boolean }) {
+  const [open, setOpen] = useState(false);
   const workouts = useAppStore((s) => s.workouts);
   const currentGym = useAppStore((s) => s.currentGym);
   const weightUnit = useAppStore((s) => s.weightUnit);
@@ -66,7 +71,7 @@ export function ExerciseSuggestions() {
       ]);
       setAISuggestion(response.content.trim());
     } catch (error) {
-      Alert.alert(
+      showDialog(
         "AI suggestion unavailable",
         error instanceof Error ? error.message : "Check your AI settings and try again.",
       );
@@ -77,11 +82,53 @@ export function ExerciseSuggestions() {
 
   if (suggestions.length === 0) return null;
 
+  const title = currentGym ? `Suggestions at ${currentGym.name}` : "Suggestions";
+  const muscles = suggestions.map((x) => x.muscle).join(", ");
+
+  if (collapsed && !open) {
+    return (
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}: ${muscles}`}
+        accessibilityHint="Shows the suggestions"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.sm,
+          minHeight: 48,
+          paddingHorizontal: spacing.lg,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: radii.xl,
+        }}
+      >
+        <Ionicons name="bulb-outline" size={18} color={colors.textMuted} />
+        <Text style={{ flex: 1, color: colors.textSecondary, fontSize: 14 }} numberOfLines={1}>
+          <Text style={{ color: colors.text, fontWeight: "600" }}>{title}</Text> · {muscles}
+        </Text>
+        <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
+      </Pressable>
+    );
+  }
+
   return (
     <Card>
-      <SectionLabel style={{ color: colors.warning, marginBottom: spacing.sm }}>
-        {currentGym ? `Suggestions at ${currentGym.name}` : "Suggestions"}
-      </SectionLabel>
+      <Pressable
+        onPress={collapsed ? () => setOpen(false) : undefined}
+        disabled={!collapsed}
+        accessibilityRole={collapsed ? "button" : "header"}
+        accessibilityHint={collapsed ? "Hides the suggestions" : undefined}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: spacing.sm,
+        }}
+      >
+        <SectionLabel>{title}</SectionLabel>
+        {collapsed ? <Ionicons name="chevron-up" size={18} color={colors.textMuted} /> : null}
+      </Pressable>
       {suggestions.map((s) => (
         <View key={s.muscle} style={{ marginBottom: 10 }}>
           <Text
@@ -106,7 +153,7 @@ export function ExerciseSuggestions() {
             <Text style={{ color: getScoreColor(s.score), fontWeight: "600" }}>
               {s.scoreLabel} {s.score}/100
             </Text>
-            {` | ${s.weeklySets} sets/week`}
+            {` | ${plural(s.weeklySets, "set")} per week`}
           </Text>
           {s.plateau && (
             <Text
@@ -116,7 +163,8 @@ export function ExerciseSuggestions() {
                 marginTop: 2,
               }}
             >
-              Plateau: {s.plateau.exerciseName} for {s.plateau.sessionsSinceProgress} sessions
+              Plateau: {s.plateau.exerciseName} for{" "}
+              {plural(s.plateau.sessionsSinceProgress, "session")}
             </Text>
           )}
           <Text style={{ color: colors.brand, fontSize: 13, marginTop: 2 }}>
@@ -138,9 +186,9 @@ export function ExerciseSuggestions() {
       {aiSuggestion ? (
         <View
           style={{
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.transparent,
             borderColor: colors.borderStrong,
-            borderRadius: radii.md,
+            borderRadius: radii.xl,
             borderWidth: 1,
             marginTop: 4,
             padding: spacing.md,
@@ -168,7 +216,7 @@ export function ExerciseSuggestions() {
           <Text
             style={{
               color: colors.textMuted,
-              fontSize: 10,
+              fontSize: 12,
               marginTop: spacing.sm,
             }}
           >

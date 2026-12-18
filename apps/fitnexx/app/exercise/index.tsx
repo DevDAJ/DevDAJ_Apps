@@ -1,14 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AddGymModal } from "../../components/gyms/AddGymModal";
 import { Badge } from "../../components/shared/Badge";
@@ -25,9 +17,11 @@ import {
 import { analyzeExerciseTrend } from "../../lib/analysis/exerciseTrend";
 import { isExerciseAvailable } from "../../lib/gyms";
 import { useAppStore } from "../../lib/store";
+import { plural } from "../../lib/format";
 import { colors, fontSizes, radii, spacing } from "../../lib/theme";
 import type { ExerciseAsset, Gym } from "../../lib/types";
 import { useExerciseEquipment } from "../../lib/useExerciseEquipment";
+import { showDialog } from "../../components/shared/Dialog";
 
 const TREND_VARIANT: Record<string, "improving" | "plateau" | "regression" | "new"> = {
   overload: "improving",
@@ -106,7 +100,7 @@ export default function ExercisesScreen() {
   }, [workouts, search, equipment, byName, gymEquipment, showUnavailable, muscle, category]);
 
   const confirmDeleteGym = (id: string, name: string) => {
-    Alert.alert("Remove Gym", `Remove ${name}?`, [
+    showDialog("Remove Gym", `Remove ${name}?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: () => deleteGym(id) },
     ]);
@@ -135,7 +129,7 @@ export default function ExercisesScreen() {
           }}
         >
           <SectionLabel>My Gyms</SectionLabel>
-          <TouchableOpacity onPress={() => setGyModalOpen(true)}>
+          <TouchableOpacity onPress={() => setGyModalOpen(true)} hitSlop={12}>
             <Text
               style={{
                 color: colors.brand,
@@ -151,8 +145,8 @@ export default function ExercisesScreen() {
         {currentGym ? (
           <View
             style={{
-              backgroundColor: colors.surfaceRaised,
-              borderRadius: radii.md,
+              backgroundColor: colors.transparent,
+              borderRadius: radii.xl,
               padding: 12,
               borderWidth: 1,
               borderColor: colors.success,
@@ -174,8 +168,8 @@ export default function ExercisesScreen() {
         ) : (
           <View
             style={{
-              backgroundColor: colors.surfaceRaised,
-              borderRadius: radii.md,
+              backgroundColor: colors.transparent,
+              borderRadius: radii.xl,
               padding: 12,
               borderWidth: 1,
               borderColor: colors.borderStrong,
@@ -220,8 +214,8 @@ export default function ExercisesScreen() {
             onLongPress={() => confirmDeleteGym(g.id, g.name)}
             style={{
               marginTop: 8,
-              backgroundColor: colors.surfaceRaised,
-              borderRadius: radii.md,
+              backgroundColor: colors.transparent,
+              borderRadius: radii.xl,
               padding: 12,
               borderWidth: 1,
               borderColor: colors.borderStrong,
@@ -262,13 +256,14 @@ export default function ExercisesScreen() {
                 <View
                   key={eq}
                   style={{
-                    backgroundColor: colors.surfacePressed,
+                    borderWidth: 1,
+                    borderColor: colors.border,
                     borderRadius: radii.sm,
                     paddingHorizontal: 8,
                     paddingVertical: 4,
                   }}
                 >
-                  <Text style={{ color: colors.textSecondary, fontSize: 11 }}>{eq}</Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{eq}</Text>
                 </View>
               ))}
             </View>
@@ -289,8 +284,10 @@ export default function ExercisesScreen() {
       {currentGym && (
         <View
           style={{
-            backgroundColor: colors.surfaceRaised,
-            borderRadius: radii.md,
+            backgroundColor: colors.transparent,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: radii.xl,
             padding: spacing.md,
           }}
         >
@@ -320,8 +317,8 @@ export default function ExercisesScreen() {
           onPress={() => router.push(`/exercise/${encodeURIComponent(ex.name)}`)}
           activeOpacity={0.7}
           style={{
-            backgroundColor: colors.surface,
-            borderRadius: radii.md,
+            backgroundColor: colors.transparent,
+            borderRadius: radii.xl,
             padding: spacing.sm,
             borderWidth: 1,
             borderColor: colors.border,
@@ -332,7 +329,12 @@ export default function ExercisesScreen() {
           }}
         >
           {ex.asset.imageUrl || ex.asset.gifUrl ? (
-            <TouchableOpacity onPress={() => setInfoItem(ex.asset)} activeOpacity={0.8}>
+            <TouchableOpacity
+              onPress={() => setInfoItem(ex.asset)}
+              accessibilityRole="button"
+              accessibilityLabel={`About ${ex.name}`}
+              activeOpacity={0.8}
+            >
               <Image
                 source={{
                   uri: ex.asset.gifUrl ?? ex.asset.imageUrl,
@@ -356,7 +358,7 @@ export default function ExercisesScreen() {
                 justifyContent: "center",
               }}
             >
-              <Text style={{ color: colors.textMuted, fontSize: 11 }}>IMG</Text>
+              <Text style={{ color: colors.textMuted, fontSize: 12 }}>IMG</Text>
             </View>
           )}
           <View style={{ flex: 1 }}>
@@ -376,7 +378,7 @@ export default function ExercisesScreen() {
                 marginTop: 2,
               }}
             >
-              {ex.sessions} sessions
+              {plural(ex.sessions, "session")}
             </Text>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>

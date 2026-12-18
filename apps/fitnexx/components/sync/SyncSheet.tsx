@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { type ComponentType, useEffect, useState, useSyncExternalStore } from "react";
-import { Alert, Modal, Text, TouchableOpacity, View } from "react-native";
+import { Modal, Text, TouchableOpacity, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getKeyManager } from "../../lib/encryption";
@@ -25,6 +25,7 @@ import {
 } from "../settings/PassphraseModal";
 import { RecoveryKeyModal } from "../settings/RecoveryKeyModal";
 import { AppButton, ScreenTitle, SectionLabel } from "../shared/ui";
+import { showDialog } from "../shared/Dialog";
 
 const QRCodeView = QRCode as unknown as ComponentType<{
   value: string;
@@ -60,7 +61,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
         setKeyState(nextKeyState);
         setCodeFailed(false);
       } catch (error) {
-        if (active) Alert.alert("Local sync unavailable", syncErrorMessage(error));
+        if (active) showDialog("Local sync unavailable", syncErrorMessage(error));
       }
     };
     void load();
@@ -74,7 +75,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
     if (!visible || keyState !== "unlocked" || status.pairingCode || codeFailed) return;
     createPairingCode().catch((error: unknown) => {
       setCodeFailed(true);
-      Alert.alert("Could not show a sync code", syncErrorMessage(error));
+      showDialog("Could not show a sync code", syncErrorMessage(error));
     });
   }, [visible, keyState, status.pairingCode, codeFailed]);
 
@@ -83,7 +84,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
       await syncWithPeer();
       setPeer(await getSyncPeer());
     } catch (error) {
-      Alert.alert("Sync failed", syncErrorMessage(error));
+      showDialog("Sync failed", syncErrorMessage(error));
     }
   };
 
@@ -100,7 +101,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
         setPassphraseMode("restore");
       }
     } catch (error) {
-      Alert.alert("Pairing failed", syncErrorMessage(error));
+      showDialog("Pairing failed", syncErrorMessage(error));
     } finally {
       setScanning(false);
     }
@@ -121,7 +122,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
       setKeyState("unlocked");
       setCodeFailed(false);
     } catch (error) {
-      Alert.alert("Could not unlock", backupErrorMessage(error));
+      showDialog("Could not unlock", backupErrorMessage(error));
       return;
     } finally {
       setBusy(false);
@@ -133,7 +134,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
   };
 
   const confirmForget = () => {
-    Alert.alert("Forget the paired device?", "This app stops syncing until you pair again.", [
+    showDialog("Forget the paired device?", "This app stops syncing until you pair again.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Forget",
@@ -165,7 +166,10 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
             justifyContent: "space-between",
           }}
         >
-          <TouchableOpacity onPress={mode === "scan" ? () => setMode("pair") : onClose}>
+          <TouchableOpacity
+            onPress={mode === "scan" ? () => setMode("pair") : onClose}
+            hitSlop={12}
+          >
             <Text style={{ color: colors.textSecondary, fontSize: 15 }}>
               {mode === "scan" ? "Back" : "Close"}
             </Text>
@@ -296,7 +300,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
               disabled={!peer || status.phase === "syncing"}
               style={{
                 width: "100%",
-                backgroundColor: colors.surfaceRaised,
+                backgroundColor: colors.transparent,
                 borderRadius: 12,
                 padding: 15,
                 alignItems: "center",
@@ -309,7 +313,7 @@ export function SyncSheet({ visible, onClose }: { visible: boolean; onClose: () 
             </TouchableOpacity>
 
             {peer && (
-              <TouchableOpacity onPress={confirmForget}>
+              <TouchableOpacity onPress={confirmForget} hitSlop={14}>
                 <Text style={{ color: colors.danger, fontSize: 13 }}>Forget paired device</Text>
               </TouchableOpacity>
             )}

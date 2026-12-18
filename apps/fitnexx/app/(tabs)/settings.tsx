@@ -1,8 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import {
-  Alert,
   Image,
   Modal,
   Platform,
@@ -23,7 +23,6 @@ import {
 import { ProCard } from "../../components/settings/ProCard";
 import { RecoveryKeyModal } from "../../components/settings/RecoveryKeyModal";
 import { UsageHistory } from "../../components/settings/UsageHistory";
-import { LineChart } from "../../components/shared/Sparkline";
 import {
   AppButton,
   AppTextInput,
@@ -50,7 +49,7 @@ import { storage } from "../../lib/storage";
 import { useAppStore } from "../../lib/store";
 import { forgetSyncPeer, getSyncPeer } from "../../lib/sync";
 import { getTelemetryConsent, setTelemetryConsent } from "../../lib/telemetry";
-import { colors, spacing } from "../../lib/theme";
+import { colors, radii, spacing } from "../../lib/theme";
 import type {
   BodyMetrics,
   HabitReminder,
@@ -59,6 +58,7 @@ import type {
   WeightUnit,
 } from "../../lib/types";
 import { uses24HourClock } from "../../components/shared/TimeWheelPicker";
+import { showDialog } from "../../components/shared/Dialog";
 
 const DEFAULT_REMINDER: MetricsReminder = {
   enabled: false,
@@ -70,13 +70,24 @@ const DEFAULT_REMINDER: MetricsReminder = {
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+function GroupHeading({ children }: { children: string }) {
+  return (
+    <SectionLabel
+      accessibilityRole="header"
+      style={{ color: colors.textSecondary, marginTop: spacing.lg }}
+    >
+      {children}
+    </SectionLabel>
+  );
+}
+
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const weightUnit = useAppStore((s) => s.weightUnit);
   const setWeightUnit = useAppStore((s) => s.setWeightUnit);
   const timeFormat = useAppStore((s) => s.timeFormat);
   const bodyMetrics = useAppStore((s) => s.bodyMetrics);
-  const deleteBodyMetrics = useAppStore((s) => s.deleteBodyMetrics);
   const addBodyMetrics = useAppStore((s) => s.addBodyMetrics);
   const metricsReminder = useAppStore((s) => s.metricsReminder);
   const setMetricsReminder = useAppStore((s) => s.setMetricsReminder);
@@ -130,7 +141,7 @@ export default function SettingsScreen() {
     const h = parseFloat(mHeight);
     const age = parseInt(mAge, 10);
     if (!w || !h || !age) {
-      Alert.alert("Missing data", "Enter weight, height, and age.");
+      showDialog("Missing data", "Enter weight, height, and age.");
       return;
     }
     const kg = isLbs ? w / 2.20462 : w;
@@ -155,16 +166,16 @@ export default function SettingsScreen() {
       await setMetricsReminder(next);
       if (announce) {
         if (next.enabled) {
-          Alert.alert(
+          showDialog(
             "Reminder set",
             `Fitnexx will remind you ${next.frequency}ly at ${formatTime(next.hour, next.minute)}.`,
           );
         } else {
-          Alert.alert("Reminder off", "Your metrics reminder is turned off.");
+          showDialog("Reminder off", "Your metrics reminder is turned off.");
         }
       }
     } catch {
-      Alert.alert(
+      showDialog(
         "Notifications disabled",
         "Enable notifications for Fitnexx in your system settings to use reminders.",
       );
@@ -184,7 +195,7 @@ export default function SettingsScreen() {
       const peerWarning = peer
         ? " This phone is paired for sync. If the two phones sync again, the other phone will lose this data too."
         : "";
-      Alert.alert(
+      showDialog(
         "Clear All Data",
         `This will permanently delete all workouts, templates, and settings. This cannot be undone.${peerWarning}`,
         [
@@ -199,7 +210,7 @@ export default function SettingsScreen() {
               await forgetSyncPeer();
               clearCache();
               useAppStore.getState().loadAll();
-              Alert.alert("Done", "All data cleared.");
+              showDialog("Done", "All data cleared.");
             },
           },
         ],
@@ -211,7 +222,7 @@ export default function SettingsScreen() {
     try {
       await exportEncryptedBackup();
     } catch (err) {
-      Alert.alert("Export failed", backupErrorMessage(err));
+      showDialog("Export failed", backupErrorMessage(err));
     }
   };
 
@@ -224,7 +235,7 @@ export default function SettingsScreen() {
       }
       setPassphraseMode(status === "none" ? "create" : "unlock");
     } catch (err) {
-      Alert.alert("Export failed", backupErrorMessage(err));
+      showDialog("Export failed", backupErrorMessage(err));
     }
   };
 
@@ -235,7 +246,7 @@ export default function SettingsScreen() {
     await restoreEncryptedBackup(text, unlock);
     setPassphraseMode(null);
     setPendingRestore(null);
-    Alert.alert("Done", "Backup merged into this device.");
+    showDialog("Done", "Backup merged into this device.");
   };
 
   const handlePassphraseSubmit = async (value: PassphraseValue) => {
@@ -258,7 +269,7 @@ export default function SettingsScreen() {
         await finishRestore(pendingRestore, unlock);
       }
     } catch (err) {
-      Alert.alert(
+      showDialog(
         passphraseMode === "restore" ? "Import failed" : "Export failed",
         backupErrorMessage(err),
       );
@@ -272,7 +283,7 @@ export default function SettingsScreen() {
       const picked = await pickBackupFile();
       if (!picked) return;
       if (picked.kind === "legacy") {
-        Alert.alert(
+        showDialog(
           "Import Data",
           "This replaces all data on this device with the contents of the backup file.",
           [
@@ -283,9 +294,9 @@ export default function SettingsScreen() {
               onPress: async () => {
                 try {
                   await importLegacyBackup(picked.text);
-                  Alert.alert("Done", "Data restored from backup.");
+                  showDialog("Done", "Data restored from backup.");
                 } catch (err) {
-                  Alert.alert("Import failed", backupErrorMessage(err));
+                  showDialog("Import failed", backupErrorMessage(err));
                 }
               },
             },
@@ -300,17 +311,9 @@ export default function SettingsScreen() {
         setPassphraseMode("restore");
       }
     } catch (err) {
-      Alert.alert("Import failed", backupErrorMessage(err));
+      showDialog("Import failed", backupErrorMessage(err));
     }
   };
-
-  const weightSeries = useMemo(
-    () =>
-      [...bodyMetrics]
-        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-        .map((m) => m.weight),
-    [bodyMetrics],
-  );
 
   const updateHabit = async (
     key: "training" | "mealLog",
@@ -322,18 +325,18 @@ export default function SettingsScreen() {
       await setHabitReminders({ ...habitReminders, [key]: next });
       if (announce) {
         if (next.enabled) {
-          Alert.alert(
+          showDialog(
             "Reminder set",
             `Fitnexx will remind you to ${
               key === "training" ? "log workouts on training days" : "log meals"
             } at ${formatTime(next.hour, next.minute)}.`,
           );
         } else {
-          Alert.alert("Reminder off", "That reminder is turned off.");
+          showDialog("Reminder off", "That reminder is turned off.");
         }
       }
     } catch {
-      Alert.alert(
+      showDialog(
         "Notifications disabled",
         "Enable notifications for Fitnexx in your system settings to use reminders.",
       );
@@ -355,7 +358,7 @@ export default function SettingsScreen() {
     >
       <ScreenTitle>Settings</ScreenTitle>
 
-      {/* Profile & Body Metrics */}
+      <GroupHeading>Profile & body</GroupHeading>
       <Card
         style={{
           padding: spacing.lg,
@@ -369,8 +372,14 @@ export default function SettingsScreen() {
             marginBottom: 10,
           }}
         >
-          <SectionLabel>Profile & Body Metrics</SectionLabel>
-          <TouchableOpacity onPress={openMetricsSheet} disabled={saving}>
+          <SectionLabel>Body metrics</SectionLabel>
+          <TouchableOpacity
+            onPress={openMetricsSheet}
+            disabled={saving}
+            accessibilityRole="button"
+            accessibilityLabel={latest ? "Update body metrics" : "Add body metrics"}
+            hitSlop={12}
+          >
             <Text style={{ color: colors.brand, fontSize: 13, fontWeight: "700" }}>
               {latest ? "Update" : "+ Add"}
             </Text>
@@ -380,7 +389,7 @@ export default function SettingsScreen() {
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <View>
-                <Text style={{ color: colors.textMuted, fontSize: 11 }}>Current</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Current</Text>
                 <Text
                   style={{
                     color: colors.text,
@@ -393,7 +402,7 @@ export default function SettingsScreen() {
               </View>
               {latest.targetWeight != null && (
                 <View style={{ alignItems: "center" }}>
-                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>Goal</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>Goal</Text>
                   <Text
                     style={{
                       color: colors.success,
@@ -406,7 +415,7 @@ export default function SettingsScreen() {
                 </View>
               )}
               <View style={{ alignItems: "flex-end" }}>
-                <Text style={{ color: colors.textMuted, fontSize: 11 }}>Height</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>Height</Text>
                 <Text
                   style={{
                     color: colors.text,
@@ -419,94 +428,143 @@ export default function SettingsScreen() {
               </View>
             </View>
             <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-              {latest.bodyFat != null && `${latest.bodyFat}% BF | `}
-              {latest.age} yrs | {latest.sex === "male" ? "Male" : "Female"} |{" "}
+              {latest.bodyFat != null && `${latest.bodyFat}% body fat | `}
+              {latest.age} years | {latest.sex === "male" ? "Male" : "Female"} |{" "}
               {ACTIVITY_LEVELS.find((l) => l.key === latest.activityLevel)?.label}
             </Text>
           </View>
         ) : (
           <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-            Add your weight, height, and activity level to get BMR & calorie estimates on Meals.
+            Add your weight, height, and activity level to get daily calorie estimates on Meals.
           </Text>
         )}
 
         {bodyMetrics.length > 0 && (
-          <>
-            <Text
-              style={{
-                color: colors.textMuted,
-                fontSize: 11,
-                fontWeight: "600",
-                textTransform: "uppercase",
-                letterSpacing: 0.5,
-                marginTop: 14,
-                marginBottom: 6,
-              }}
-            >
-              Weight History
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => router.push("/weight-history")}
+            style={{ minHeight: 44, justifyContent: "center", marginTop: 8 }}
+          >
+            <Text style={{ color: colors.brand, fontSize: 14, fontWeight: "700" }}>
+              Weight history ›
             </Text>
-            {weightSeries.length >= 2 && (
-              <View style={{ alignItems: "center", marginVertical: 8 }}>
-                <LineChart data={weightSeries} color={colors.success} width={300} height={80} />
-              </View>
-            )}
-            {bodyMetrics.slice(0, 6).map((m, i) => {
-              const weightLabel = fmtWeight(m.weight, isLbs);
-              const dateLabel = new Date(m.date).toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-              });
-              return (
-                <View
-                  key={`${m.date}-${i}`}
-                  style={{
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    paddingVertical: 6,
-                    borderTopWidth: i > 0 ? 1 : 0,
-                    borderTopColor: colors.border,
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: colors.text,
-                      fontSize: 14,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {weightLabel}
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                    <Text style={{ color: colors.textMuted, fontSize: 12 }}>{dateLabel}</Text>
-                    <TouchableOpacity
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Delete weight entry from ${dateLabel}`}
-                      onPress={() =>
-                        Alert.alert(
-                          "Delete entry?",
-                          `Remove ${weightLabel} from ${dateLabel}? This cannot be undone.`,
-                          [
-                            { text: "Cancel", style: "cancel" },
-                            {
-                              text: "Delete",
-                              style: "destructive",
-                              onPress: () => void deleteBodyMetrics(m.date),
-                            },
-                          ],
-                        )
-                      }
-                    >
-                      <Text style={{ color: colors.textMuted, fontSize: 14 }}>✕</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              );
-            })}
-          </>
+          </TouchableOpacity>
         )}
       </Card>
 
+      <GroupHeading>Units & display</GroupHeading>
+      <View
+        style={{
+          backgroundColor: colors.transparent,
+          borderRadius: radii.xl,
+          padding: 16,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <Text
+          style={{
+            color: colors.textMuted,
+            fontSize: 12,
+            fontWeight: "600",
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+            marginBottom: 12,
+          }}
+        >
+          Weight Unit
+        </Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(["kg", "lbs"] as WeightUnit[]).map((unit) => (
+            <TouchableOpacity
+              key={unit}
+              onPress={() => handleSetWeightUnit(unit)}
+              style={{
+                flex: 1,
+                backgroundColor: weightUnit === unit ? colors.brand : colors.transparent,
+                borderRadius: 10,
+                padding: 14,
+                alignItems: "center",
+                borderWidth: 1,
+                borderColor: weightUnit === unit ? colors.brand : colors.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: weightUnit === unit ? colors.onBrand : colors.textSecondary,
+                  fontSize: 15,
+                  fontWeight: "700",
+                }}
+              >
+                {unit.toUpperCase()}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      <View
+        style={{
+          backgroundColor: colors.transparent,
+          borderRadius: radii.xl,
+          padding: 16,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <Text
+          style={{
+            color: colors.textMuted,
+            fontSize: 12,
+            fontWeight: "600",
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+            marginBottom: 12,
+          }}
+        >
+          Time Format
+        </Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(
+            [
+              { label: "Phone", value: "auto" },
+              { label: "12H", value: "12h" },
+              { label: "24H", value: "24h" },
+            ] as { label: string; value: TimeFormat }[]
+          ).map((option) => (
+            <TouchableOpacity
+              key={option.value}
+              onPress={() => void useAppStore.getState().setTimeFormat(option.value)}
+              style={{
+                flex: 1,
+                backgroundColor: timeFormat === option.value ? colors.brand : colors.transparent,
+                borderRadius: 10,
+                padding: 14,
+                alignItems: "center",
+                borderWidth: 1,
+                borderColor: timeFormat === option.value ? colors.brand : colors.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: timeFormat === option.value ? colors.onBrand : colors.textSecondary,
+                  fontSize: 15,
+                  fontWeight: "700",
+                }}
+              >
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {timeFormat === "auto" ? (
+          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 10 }}>
+            {`Following your phone: ${uses24HourClock() ? "24-hour" : "12-hour"}`}
+          </Text>
+        ) : null}
+      </View>
+
+      <GroupHeading>Reminders</GroupHeading>
       {/* Metrics Reminder */}
       <Card
         style={{
@@ -517,8 +575,11 @@ export default function SettingsScreen() {
         <TouchableOpacity
           onPress={() => updateReminder({ ...reminder, enabled: !reminder.enabled }, true)}
           disabled={saving}
+          accessibilityRole="switch"
+          accessibilityLabel="Metrics reminder"
+          accessibilityState={{ checked: reminder.enabled, disabled: saving }}
           style={{
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.transparent,
             borderRadius: 10,
             padding: 14,
             flexDirection: "row",
@@ -558,7 +619,7 @@ export default function SettingsScreen() {
             <Text
               style={{
                 color: colors.textMuted,
-                fontSize: 11,
+                fontSize: 12,
                 marginTop: 12,
                 marginBottom: 6,
               }}
@@ -573,7 +634,7 @@ export default function SettingsScreen() {
                   disabled={saving}
                   style={{
                     flex: 1,
-                    backgroundColor: reminder.frequency === f ? colors.brand : colors.surfaceRaised,
+                    backgroundColor: reminder.frequency === f ? colors.brand : colors.transparent,
                     borderRadius: 10,
                     padding: 12,
                     alignItems: "center",
@@ -599,7 +660,7 @@ export default function SettingsScreen() {
                 <Text
                   style={{
                     color: colors.textMuted,
-                    fontSize: 11,
+                    fontSize: 12,
                     marginTop: 12,
                     marginBottom: 6,
                   }}
@@ -615,9 +676,11 @@ export default function SettingsScreen() {
                       style={{
                         flex: 1,
                         backgroundColor:
-                          reminder.weekday === i + 1 ? colors.brand : colors.surfaceRaised,
+                          reminder.weekday === i + 1 ? colors.brand : colors.transparent,
                         borderRadius: 8,
                         paddingVertical: 8,
+                        minHeight: 44,
+                        justifyContent: "center",
                         alignItems: "center",
                         borderWidth: 1,
                         borderColor: reminder.weekday === i + 1 ? colors.brand : colors.border,
@@ -641,7 +704,7 @@ export default function SettingsScreen() {
             <Text
               style={{
                 color: colors.textMuted,
-                fontSize: 11,
+                fontSize: 12,
                 marginTop: 12,
                 marginBottom: 6,
               }}
@@ -660,8 +723,8 @@ export default function SettingsScreen() {
       {/* Habit Reminders */}
       <View
         style={{
-          backgroundColor: colors.surface,
-          borderRadius: 14,
+          backgroundColor: colors.transparent,
+          borderRadius: radii.xl,
           padding: 16,
           borderWidth: 1,
           borderColor: colors.border,
@@ -677,7 +740,7 @@ export default function SettingsScreen() {
             marginBottom: 12,
           }}
         >
-          Reminders
+          Habit reminders
         </Text>
 
         {(["training", "mealLog"] as const).map((key, i) => {
@@ -695,8 +758,13 @@ export default function SettingsScreen() {
               <TouchableOpacity
                 onPress={() => updateHabit(key, { ...hr, enabled: !hr.enabled }, true)}
                 disabled={saving}
+                accessibilityRole="switch"
+                accessibilityLabel={
+                  key === "training" ? "Training day reminder" : "Evening meal log"
+                }
+                accessibilityState={{ checked: hr.enabled, disabled: saving }}
                 style={{
-                  backgroundColor: colors.surfaceRaised,
+                  backgroundColor: colors.transparent,
                   borderRadius: 10,
                   padding: 14,
                   flexDirection: "row",
@@ -742,7 +810,7 @@ export default function SettingsScreen() {
                   <Text
                     style={{
                       color: colors.textMuted,
-                      fontSize: 11,
+                      fontSize: 12,
                       marginTop: 12,
                       marginBottom: 6,
                     }}
@@ -763,10 +831,11 @@ export default function SettingsScreen() {
         })}
       </View>
 
+      <GroupHeading>Sync & backup</GroupHeading>
       <View
         style={{
-          backgroundColor: colors.surface,
-          borderRadius: 14,
+          backgroundColor: colors.transparent,
+          borderRadius: radii.xl,
           padding: 16,
           borderWidth: 1,
           borderColor: colors.border,
@@ -796,7 +865,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           onPress={() => setShowSync(true)}
           style={{
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.transparent,
             borderRadius: 10,
             padding: 14,
             borderWidth: 1,
@@ -810,38 +879,10 @@ export default function SettingsScreen() {
         </TouchableOpacity>
       </View>
 
-      <AISettingsCard />
-      <UsageHistory />
-
-      <ProCard />
-
-      <Card>
-        <SectionLabel style={{ marginBottom: 4 }}>Privacy</SectionLabel>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 8,
-          }}
-        >
-          <Text style={{ color: colors.text, fontSize: 15, fontWeight: "600" }}>
-            Error reporting
-          </Text>
-          <Switch value={errorReporting} onValueChange={toggleErrorReporting} />
-        </View>
-        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-          Share anonymous crash and error details so we can fix bugs. Off by default. No usage
-          tracking, no ads.
-        </Text>
-      </Card>
-
-      <BugReportCard />
-
       <View
         style={{
-          backgroundColor: colors.surface,
-          borderRadius: 14,
+          backgroundColor: colors.transparent,
+          borderRadius: radii.xl,
           padding: 16,
           borderWidth: 1,
           borderColor: colors.border,
@@ -857,124 +898,13 @@ export default function SettingsScreen() {
             marginBottom: 12,
           }}
         >
-          Weight Unit
-        </Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {(["kg", "lbs"] as WeightUnit[]).map((unit) => (
-            <TouchableOpacity
-              key={unit}
-              onPress={() => handleSetWeightUnit(unit)}
-              style={{
-                flex: 1,
-                backgroundColor: weightUnit === unit ? colors.brand : colors.surfaceRaised,
-                borderRadius: 10,
-                padding: 14,
-                alignItems: "center",
-                borderWidth: 1,
-                borderColor: weightUnit === unit ? colors.brand : colors.border,
-              }}
-            >
-              <Text
-                style={{
-                  color: weightUnit === unit ? colors.onBrand : colors.textSecondary,
-                  fontSize: 15,
-                  fontWeight: "700",
-                }}
-              >
-                {unit.toUpperCase()}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      <View
-        style={{
-          backgroundColor: colors.surface,
-          borderRadius: 14,
-          padding: 16,
-          borderWidth: 1,
-          borderColor: colors.border,
-        }}
-      >
-        <Text
-          style={{
-            color: colors.textMuted,
-            fontSize: 12,
-            fontWeight: "600",
-            textTransform: "uppercase",
-            letterSpacing: 0.5,
-            marginBottom: 12,
-          }}
-        >
-          Time Format
-        </Text>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {(
-            [
-              { label: "Phone", value: "auto" },
-              { label: "12H", value: "12h" },
-              { label: "24H", value: "24h" },
-            ] as { label: string; value: TimeFormat }[]
-          ).map((option) => (
-            <TouchableOpacity
-              key={option.value}
-              onPress={() => void useAppStore.getState().setTimeFormat(option.value)}
-              style={{
-                flex: 1,
-                backgroundColor: timeFormat === option.value ? colors.brand : colors.surfaceRaised,
-                borderRadius: 10,
-                padding: 14,
-                alignItems: "center",
-                borderWidth: 1,
-                borderColor: timeFormat === option.value ? colors.brand : colors.border,
-              }}
-            >
-              <Text
-                style={{
-                  color: timeFormat === option.value ? colors.onBrand : colors.textSecondary,
-                  fontSize: 15,
-                  fontWeight: "700",
-                }}
-              >
-                {option.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        {timeFormat === "auto" ? (
-          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 10 }}>
-            {`Following your phone: ${uses24HourClock() ? "24-hour" : "12-hour"}`}
-          </Text>
-        ) : null}
-      </View>
-
-      <View
-        style={{
-          backgroundColor: colors.surface,
-          borderRadius: 14,
-          padding: 16,
-          borderWidth: 1,
-          borderColor: colors.border,
-        }}
-      >
-        <Text
-          style={{
-            color: colors.textMuted,
-            fontSize: 12,
-            fontWeight: "600",
-            textTransform: "uppercase",
-            letterSpacing: 0.5,
-            marginBottom: 12,
-          }}
-        >
-          Data
+          Backup
         </Text>
         {Platform.OS !== "web" && (
           <TouchableOpacity
             onPress={handleExport}
             style={{
-              backgroundColor: colors.surfaceRaised,
+              backgroundColor: colors.transparent,
               borderRadius: 10,
               padding: 14,
               borderWidth: 1,
@@ -991,7 +921,7 @@ export default function SettingsScreen() {
         <TouchableOpacity
           onPress={handleImport}
           style={{
-            backgroundColor: colors.surfaceRaised,
+            backgroundColor: colors.transparent,
             borderRadius: 10,
             padding: 14,
             borderWidth: 1,
@@ -1002,27 +932,45 @@ export default function SettingsScreen() {
         >
           <Text style={{ color: colors.brand, fontSize: 15, fontWeight: "600" }}>Import Data</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          onPress={clearAllData}
+      </View>
+
+      <GroupHeading>Account & Pro</GroupHeading>
+      <AISettingsCard />
+      <ProCard />
+      <UsageHistory />
+
+      <GroupHeading>Privacy & support</GroupHeading>
+      <Card>
+        <SectionLabel style={{ marginBottom: 4 }}>Privacy</SectionLabel>
+        <View
           style={{
-            backgroundColor: colors.surfaceRaised,
-            borderRadius: 10,
-            padding: 14,
-            borderWidth: 1,
-            borderColor: colors.danger,
+            flexDirection: "row",
             alignItems: "center",
+            justifyContent: "space-between",
+            marginBottom: 8,
           }}
         >
-          <Text style={{ color: colors.danger, fontSize: 15, fontWeight: "600" }}>
-            Clear All Data
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: "600" }}>
+            Error reporting
           </Text>
-        </TouchableOpacity>
-      </View>
+          <Switch
+            accessibilityLabel="Error reporting"
+            value={errorReporting}
+            onValueChange={toggleErrorReporting}
+          />
+        </View>
+        <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+          Share anonymous crash and error details so we can fix bugs. Off by default. No usage
+          tracking, no ads.
+        </Text>
+      </Card>
+
+      <BugReportCard />
 
       <View
         style={{
-          backgroundColor: colors.surface,
-          borderRadius: 14,
+          backgroundColor: colors.transparent,
+          borderRadius: radii.xl,
           padding: 16,
           borderWidth: 1,
           borderColor: colors.border,
@@ -1059,6 +1007,16 @@ export default function SettingsScreen() {
         </Text>
       </View>
 
+      <AppButton
+        variant="danger"
+        onPress={clearAllData}
+        style={{ backgroundColor: colors.transparent, borderColor: colors.danger }}
+      >
+        <Text style={{ color: colors.danger, fontSize: 15, fontWeight: "700" }}>
+          Clear All Data
+        </Text>
+      </AppButton>
+
       {/* Body metrics modal */}
       <Modal
         visible={showMetrics}
@@ -1092,7 +1050,7 @@ export default function SettingsScreen() {
                 <Text
                   style={{
                     color: colors.textMuted,
-                    fontSize: 11,
+                    fontSize: 12,
                     marginBottom: 4,
                   }}
                 >
@@ -1115,7 +1073,7 @@ export default function SettingsScreen() {
                 <Text
                   style={{
                     color: colors.textMuted,
-                    fontSize: 11,
+                    fontSize: 12,
                     marginBottom: 4,
                   }}
                 >
@@ -1141,7 +1099,7 @@ export default function SettingsScreen() {
                 <Text
                   style={{
                     color: colors.textMuted,
-                    fontSize: 11,
+                    fontSize: 12,
                     marginBottom: 4,
                   }}
                 >
@@ -1164,7 +1122,7 @@ export default function SettingsScreen() {
                 <Text
                   style={{
                     color: colors.textMuted,
-                    fontSize: 11,
+                    fontSize: 12,
                     marginBottom: 4,
                   }}
                 >
@@ -1189,7 +1147,7 @@ export default function SettingsScreen() {
               <Text
                 style={{
                   color: colors.textMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                   marginBottom: 6,
                 }}
               >
@@ -1202,7 +1160,7 @@ export default function SettingsScreen() {
                     onPress={() => setMSex(s)}
                     style={{
                       flex: 1,
-                      backgroundColor: mSex === s ? colors.brand : colors.surface,
+                      backgroundColor: mSex === s ? colors.brand : colors.transparent,
                       borderRadius: 10,
                       padding: 12,
                       alignItems: "center",
@@ -1228,7 +1186,7 @@ export default function SettingsScreen() {
               <Text
                 style={{
                   color: colors.textMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                   marginBottom: 6,
                 }}
               >
@@ -1240,10 +1198,12 @@ export default function SettingsScreen() {
                     key={l.key}
                     onPress={() => setMActivity(l.key)}
                     style={{
-                      backgroundColor: mActivity === l.key ? colors.brand : colors.surface,
+                      backgroundColor: mActivity === l.key ? colors.brand : colors.transparent,
                       borderRadius: 8,
                       paddingHorizontal: 12,
                       paddingVertical: 8,
+                      minHeight: 44,
+                      justifyContent: "center",
                       borderWidth: 1,
                       borderColor: mActivity === l.key ? colors.brand : colors.border,
                     }}
@@ -1266,7 +1226,7 @@ export default function SettingsScreen() {
               <Text
                 style={{
                   color: colors.textMuted,
-                  fontSize: 11,
+                  fontSize: 12,
                   marginBottom: 4,
                 }}
               >

@@ -33,11 +33,7 @@ export function ErrorScreen({ error, retry }: { error: Error; retry?: () => void
         Something went wrong
       </Text>
       <Text style={{ color: colors.textSecondary, fontSize: 14 }}>
-        The app hit an unexpected error. Retrying usually fixes it. If it keeps happening, send us a
-        report and we&apos;ll investigate.
-      </Text>
-      <Text style={{ color: colors.textMuted, fontSize: 12 }} selectable>
-        {error.message}
+        Something went wrong on this screen. You can try again, or send us a report.
       </Text>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {retry ? (
@@ -46,7 +42,7 @@ export function ErrorScreen({ error, retry }: { error: Error; retry?: () => void
           </AppButton>
         ) : null}
         <AppButton variant="secondary" onPress={() => setReportOpen(true)} style={{ flex: 1 }}>
-          Report a bug
+          Report
         </AppButton>
       </View>
       <BugReportModal

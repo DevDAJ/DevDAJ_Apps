@@ -104,7 +104,7 @@ export function AddGymModal({
             }}
           >
             <ScreenTitle style={{ fontSize: 20 }}>{initial ? "Edit Gym" : "Add Gym"}</ScreenTitle>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity onPress={onClose} hitSlop={12}>
               <Text style={{ color: colors.brand, fontSize: 16 }}>Cancel</Text>
             </TouchableOpacity>
           </View>

@@ -2,7 +2,11 @@ import { Text, View } from "react-native";
 import { MUSCLE_COLORS, type Muscle } from "../../constants/muscles";
 import { getScoreColor, getScoreLabel } from "../../lib/analysis/hypertrophyScore";
 import { colors, radii } from "../../lib/theme";
-import { Card, SectionLabel } from "../shared/ui";
+import InfoHint, { HintedLabel } from "../shared/InfoHint";
+import { Card } from "../shared/ui";
+
+export const TIER_HINT =
+  "Each muscle earns a level, from Seedling up to Legend, from all the sets you have ever done for it, where a muscle that only helps in an exercise gets half a set.";
 
 interface MuscleDetailProps {
   muscle: Muscle;
@@ -44,11 +48,14 @@ export function MuscleDetail({
       </View>
 
       {/* Tier */}
-      <Text style={{ color, fontSize: 14, fontWeight: "600", marginTop: 4 }}>{tierName}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
+        <Text style={{ color, fontSize: 14, fontWeight: "600" }}>{tierName}</Text>
+        <InfoHint title="Muscle levels" text={TIER_HINT} />
+      </View>
 
       {/* Lifetime Sets */}
       <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 8 }}>
-        {lifetimeSets} lifetime sets
+        {lifetimeSets} lifetime {lifetimeSets === 1 ? "set" : "sets"}
       </Text>
 
       {/* Progress Bar */}
@@ -70,8 +77,8 @@ export function MuscleDetail({
             }}
           />
         </View>
-        <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 4 }}>
-          {progressToNext}% to next tier
+        <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 4 }}>
+          {progressToNext}% to next level
         </Text>
       </View>
 
@@ -88,7 +95,10 @@ export function MuscleDetail({
         }}
       >
         <View>
-          <SectionLabel style={{ fontSize: 11 }}>Hypertrophy score</SectionLabel>
+          <HintedLabel
+            title="Muscle growth score"
+            hint="A score from 0 to 100 from a rough estimate of this muscle's sets per week, reaching 80 at about 22 sets a week."
+          />
           <Text
             style={{
               color: scoreColor,
@@ -102,7 +112,8 @@ export function MuscleDetail({
         </View>
         <View
           style={{
-            backgroundColor: colors.surfaceRaised,
+            borderWidth: 1,
+            borderColor: colors.border,
             paddingHorizontal: 10,
             paddingVertical: 4,
             borderRadius: radii.sm,

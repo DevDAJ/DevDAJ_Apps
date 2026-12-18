@@ -1,3 +1,5 @@
+// Must load first: in dev demo mode it namespaces AsyncStorage before anything reads it.
+import "../lib/demo";
 import { Stack, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
@@ -6,6 +8,7 @@ import { TamaguiProvider } from "tamagui";
 import { AuthProvider } from "../components/auth/AuthProvider";
 import { ProProvider } from "../components/auth/ProProvider";
 import { FoodAnalysisDrainer } from "../components/food/FoodAnalysisDrainer";
+import { DialogHost } from "../components/shared/Dialog";
 import { ErrorScreen } from "../components/shared/ErrorScreen";
 import { ToastProvider } from "../components/shared/Toast";
 import { useAppStore } from "../lib/store";
@@ -52,6 +55,7 @@ export default function RootLayout() {
                 contentStyle: { backgroundColor: colors.background },
               }}
             />
+            <DialogHost />
           </ToastProvider>
         </ProProvider>
       </AuthProvider>

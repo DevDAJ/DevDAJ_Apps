@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FlatList, Modal, Text, TouchableOpacity, View } from "react-native";
 import { deleteTemplate, getTemplates } from "../../lib/templates";
+import { plural } from "../../lib/format";
 import { colors, spacing } from "../../lib/theme";
 import type { WorkoutTemplate } from "../../lib/types";
 import { EmptyState, ScreenTitle } from "../shared/ui";
@@ -39,7 +40,7 @@ export function TemplatePicker({
             }}
           >
             <ScreenTitle style={{ fontSize: 20 }}>Workout Templates</ScreenTitle>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity onPress={onClose} hitSlop={12}>
               <Text style={{ color: colors.brand, fontSize: 16 }}>Done</Text>
             </TouchableOpacity>
           </View>
@@ -57,7 +58,7 @@ export function TemplatePicker({
               style={{
                 marginHorizontal: spacing.lg,
                 marginBottom: 8,
-                backgroundColor: colors.surface,
+                backgroundColor: colors.transparent,
                 borderRadius: 12,
                 padding: 14,
                 borderWidth: 1,
@@ -84,10 +85,15 @@ export function TemplatePicker({
                     marginTop: 2,
                   }}
                 >
-                  {item.exercises.length} exercises
+                  {plural(item.exercises.length, "exercise")}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => handleDelete(item.id)}>
+              <TouchableOpacity
+                onPress={() => handleDelete(item.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete template ${item.name}`}
+                hitSlop={12}
+              >
                 <Text style={{ color: colors.danger, fontSize: 13 }}>Delete</Text>
               </TouchableOpacity>
             </TouchableOpacity>

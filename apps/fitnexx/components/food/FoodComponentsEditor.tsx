@@ -1,6 +1,7 @@
 import { Text, TextInput, TouchableOpacity, View } from "react-native";
 import { calculateItemMacros } from "../../lib/foodAnalysisCore";
-import { colors } from "../../lib/theme";
+import { formatMacros } from "../../lib/format";
+import { colors, radii } from "../../lib/theme";
 import type { FoodAnalysisItem } from "../../lib/types";
 
 type Props = {
@@ -21,8 +22,8 @@ export function FoodComponentsEditor({ components, gramsById, onChangeGrams, onR
           <View
             key={component.id}
             style={{
-              backgroundColor: colors.surface,
-              borderRadius: 12,
+              backgroundColor: colors.transparent,
+              borderRadius: radii.xl,
               borderWidth: 1,
               borderColor: colors.border,
               padding: 12,
@@ -34,7 +35,7 @@ export function FoodComponentsEditor({ components, gramsById, onChangeGrams, onR
                 <Text style={{ color: colors.text, fontSize: 15, fontWeight: "700" }}>
                   {component.name}
                 </Text>
-                <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                   {[component.preparation, component.portionDescription]
                     .filter(Boolean)
                     .join(" · ") || "Estimated portion"}
@@ -42,7 +43,9 @@ export function FoodComponentsEditor({ components, gramsById, onChangeGrams, onR
               </View>
               <TouchableOpacity
                 onPress={() => onRemove(component.id)}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${component.name}`}
+                hitSlop={14}
               >
                 <Text style={{ color: colors.danger, fontSize: 12, fontWeight: "600" }}>
                   Remove
@@ -54,13 +57,15 @@ export function FoodComponentsEditor({ components, gramsById, onChangeGrams, onR
               <Text style={{ color: colors.textSecondary, fontSize: 13, flex: 1 }}>Weight</Text>
               <TextInput
                 keyboardType="decimal-pad"
+                accessibilityLabel={`${component.name} weight in grams`}
                 value={String(grams)}
                 onChangeText={(value) => {
                   const parsed = Number.parseFloat(value);
                   if (Number.isFinite(parsed) && parsed > 0) onChangeGrams(component.id, parsed);
                 }}
                 style={{
-                  backgroundColor: colors.surfaceRaised,
+                  backgroundColor: colors.transparent,
+                  minHeight: 44,
                   borderRadius: 8,
                   borderWidth: 1,
                   borderColor: colors.border,
@@ -76,10 +81,9 @@ export function FoodComponentsEditor({ components, gramsById, onChangeGrams, onR
             </View>
 
             <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
-              {macros.calories} kcal · P{macros.protein} C{macros.carbs} F{macros.fat} · fiber{" "}
-              {macros.fiber}g
+              {macros.calories} kcal · {formatMacros(macros)} · Fiber {macros.fiber} g
             </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 10 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 12 }}>
               {component.source === "usda" ? "USDA" : "AI"} estimate · {component.per100.calories}{" "}
               kcal per 100g
               {!component.consistency.ok ? " · macros adjusted" : ""}

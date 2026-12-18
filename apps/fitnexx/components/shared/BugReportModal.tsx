@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import { useState } from "react";
-import { Alert, Modal, Platform, Text, View } from "react-native";
+import { Modal, Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { requireSupabase } from "../../lib/supabase";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../lib/telemetry";
 import { colors, spacing } from "../../lib/theme";
 import { AppButton, AppTextInput } from "./ui";
+import { showDialog } from "./Dialog";
 
 /**
  * Bug report sheet shared by Settings and the global error screen. `context`
@@ -32,7 +33,7 @@ export function BugReportModal({
   const submit = async () => {
     const trimmed = description.trim();
     if (trimmed.length < 10 || trimmed.length > 8000) {
-      Alert.alert("Describe the bug", "Please describe the bug (10 to 8,000 characters).");
+      showDialog("Describe the bug", "Please describe the bug (10 to 8,000 characters).");
       return;
     }
     setSending(true);
@@ -55,9 +56,9 @@ export function BugReportModal({
       captureBugReportSubmitted({ bugReportId: id, context });
       setDescription("");
       onClose();
-      Alert.alert("Thanks", "Your report is in. We'll take a look.");
+      showDialog("Thanks", "Your report is in. We'll take a look.");
     } catch (err) {
-      Alert.alert("Could not send", err instanceof Error ? err.message : "Please try again later.");
+      showDialog("Could not send", err instanceof Error ? err.message : "Please try again later.");
     } finally {
       setSending(false);
     }

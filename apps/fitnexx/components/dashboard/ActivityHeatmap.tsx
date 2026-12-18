@@ -2,7 +2,11 @@ import { ScrollView, Text, View } from "react-native";
 import { dayKey } from "../../lib/streak";
 import { colors } from "../../lib/theme";
 import type { DailySummary } from "../../lib/types";
-import { Card, SectionLabel } from "../shared/ui";
+import { Card } from "../shared/ui";
+import { HintedLabel } from "../shared/InfoHint";
+
+const HINT =
+  "Each square is one day from the last 6 months, and the brighter it is the more weight you lifted that day; consistency is the share of weeks you trained at least once.";
 
 const CELL_SIZE = 13;
 const CELL_GAP = 3;
@@ -20,7 +24,7 @@ export function ActivityHeatmap({ dailySummaries }: { dailySummaries: DailySumma
   if (dailySummaries.length === 0) {
     return (
       <Card>
-        <SectionLabel>Activity</SectionLabel>
+        <HintedLabel title="Activity" hint={HINT} />
         <Text style={{ color: colors.textMuted, fontSize: 14, marginTop: 10 }}>
           No activity yet. Start logging!
         </Text>
@@ -55,9 +59,9 @@ export function ActivityHeatmap({ dailySummaries }: { dailySummaries: DailySumma
   }
   if (currentWeek.length > 0) weeks.push(currentWeek);
 
-  const totalDays = dailySummaries.length;
-  const totalWeeks = Math.round((MONTHS_TO_SHOW * 30) / 7);
-  const consistency = Math.round((totalDays / Math.max(totalWeeks, 1)) * 100);
+  const totalDays = weeks.flat().filter((day) => day.count > 0).length;
+  // Share of weeks on the grid with at least one session, so it can never pass 100%.
+  const consistency = weeklyConsistency(weeks);
 
   return (
     <Card>
@@ -69,11 +73,16 @@ export function ActivityHeatmap({ dailySummaries }: { dailySummaries: DailySumma
           marginBottom: 12,
         }}
       >
-        <SectionLabel>Activity</SectionLabel>
+        <HintedLabel title="Activity" hint={HINT} />
         <Text style={{ color: colors.textMuted, fontSize: 12 }}>{consistency}% consistency</Text>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessible
+        accessibilityLabel={`Activity over the last ${MONTHS_TO_SHOW} months: trained on ${totalDays} ${totalDays === 1 ? "day" : "days"}, ${consistency} percent consistency.`}
+      >
         <View style={{ flexDirection: "row", gap: CELL_GAP }}>
           {weeks.map((week) => (
             <View key={week[0].date.toISOString()} style={{ gap: CELL_GAP }}>
@@ -102,7 +111,7 @@ export function ActivityHeatmap({ dailySummaries }: { dailySummaries: DailySumma
           alignSelf: "flex-end",
         }}
       >
-        <Text style={{ color: colors.textMuted, fontSize: 10 }}>Less</Text>
+        <Text style={{ color: colors.textMuted, fontSize: 12 }}>Less</Text>
         {[0, 0.25, 0.5, 0.75, 1].map((i) => (
           <View
             key={i}
@@ -114,8 +123,14 @@ export function ActivityHeatmap({ dailySummaries }: { dailySummaries: DailySumma
             }}
           />
         ))}
-        <Text style={{ color: colors.textMuted, fontSize: 10 }}>More</Text>
+        <Text style={{ color: colors.textMuted, fontSize: 12 }}>More</Text>
       </View>
     </Card>
   );
+}
+
+export function weeklyConsistency(weeks: { count: number }[][]): number {
+  if (weeks.length === 0) return 0;
+  const active = weeks.filter((week) => week.some((day) => day.count > 0)).length;
+  return Math.round((active / weeks.length) * 100);
 }

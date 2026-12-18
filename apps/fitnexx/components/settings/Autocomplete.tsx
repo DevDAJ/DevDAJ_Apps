@@ -42,7 +42,8 @@ export function Autocomplete({
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         style={{
-          backgroundColor: colors.surfaceRaised,
+          backgroundColor: colors.transparent,
+          minHeight: 44,
           borderColor: open ? colors.brand : colors.border,
           borderRadius: 10,
           borderWidth: 1,

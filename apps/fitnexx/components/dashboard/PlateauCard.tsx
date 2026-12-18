@@ -1,14 +1,19 @@
 import { Text, View } from "react-native";
+import { plural } from "../../lib/format";
 import { colors } from "../../lib/theme";
 import type { PlateauInfo } from "../../lib/types";
 import { Badge } from "../shared/Badge";
-import { Card, SectionLabel } from "../shared/ui";
+import { Card } from "../shared/ui";
+import { HintedLabel } from "../shared/InfoHint";
+
+const HINT =
+  "Exercises where your estimated strength has not gone up for 3 or more sessions in a row.";
 
 export function PlateauCard({ plateaus }: { plateaus: PlateauInfo[] }) {
   if (plateaus.length === 0) {
     return (
       <Card>
-        <SectionLabel>Plateaus</SectionLabel>
+        <HintedLabel title="Plateaus" hint={HINT} />
         <Text style={{ color: colors.success, fontSize: 15, marginTop: 10 }}>
           No plateaus detected. Keep progressing!
         </Text>
@@ -18,7 +23,7 @@ export function PlateauCard({ plateaus }: { plateaus: PlateauInfo[] }) {
 
   return (
     <Card>
-      <SectionLabel style={{ marginBottom: 12 }}>Plateaus</SectionLabel>
+      <HintedLabel title="Plateaus" hint={HINT} style={{ marginBottom: 12 }} />
       {plateaus.slice(0, 5).map((p, i) => (
         <View
           key={p.exerciseName}
@@ -36,7 +41,7 @@ export function PlateauCard({ plateaus }: { plateaus: PlateauInfo[] }) {
               {p.exerciseName}
             </Text>
             <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>
-              Stuck for {p.sessionsSinceProgress} sessions
+              Stuck for {plural(p.sessionsSinceProgress, "session")}
             </Text>
           </View>
           <Badge label={p.status === "static" ? "Static" : "Plateau"} variant="plateau" />

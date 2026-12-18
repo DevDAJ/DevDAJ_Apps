@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SessionCard } from "../components/logging/SessionCard";
 import { ScreenTitle } from "../components/shared/ui";
 import { useAppStore } from "../lib/store";
+import { plural } from "../lib/format";
 import { colors, fontSizes, spacing } from "../lib/theme";
 
 export default function AllWorkoutsScreen() {
@@ -31,13 +32,18 @@ export default function AllWorkoutsScreen() {
           marginBottom: 4,
         }}
       >
-        <TouchableOpacity onPress={() => router.back()} style={{ padding: 4 }}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={{ minHeight: 44, justifyContent: "center", padding: 4 }}
+        >
           <Text style={{ color: colors.brand, fontSize: fontSizes.md }}>&larr; Back</Text>
         </TouchableOpacity>
         <ScreenTitle>All Workouts</ScreenTitle>
       </View>
       <Text style={{ color: colors.textMuted, fontSize: 13, marginBottom: 4 }}>
-        {workouts.length} workout{workouts.length !== 1 ? "s" : ""} logged
+        {plural(workouts.length, "workout")} logged
       </Text>
 
       {workouts.map((workout, wi) => {

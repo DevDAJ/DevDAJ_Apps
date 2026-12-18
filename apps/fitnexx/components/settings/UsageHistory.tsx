@@ -1,11 +1,12 @@
 import { summarizeUsage, type UsageRecord } from "../../lib/ai";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Text, TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 
 import { storage } from "../../lib/storage";
 import { colors } from "../../lib/theme";
 import { Card, SectionLabel } from "../shared/ui";
+import { showDialog } from "../shared/Dialog";
 
 const number = new Intl.NumberFormat();
 
@@ -26,7 +27,7 @@ export function UsageHistory() {
 
   const summary = summarizeUsage(records);
   const clear = () =>
-    Alert.alert("Clear AI usage", "Delete the local AI usage history on this device?", [
+    showDialog("Clear AI usage", "Delete the local AI usage history on this device?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -58,7 +59,12 @@ export function UsageHistory() {
           </Text>
         </View>
         {records.length ? (
-          <TouchableOpacity accessibilityRole="button" onPress={clear}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Clear AI usage history"
+            hitSlop={14}
+            onPress={clear}
+          >
             <Text style={{ color: colors.danger, fontSize: 12, fontWeight: "600" }}>Clear</Text>
           </TouchableOpacity>
         ) : null}
@@ -84,7 +90,7 @@ export function UsageHistory() {
             <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13, fontWeight: "600" }}>
               {record.model}
             </Text>
-            <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>
+            <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>
               {new Date(record.timestamp).toLocaleDateString()}
             </Text>
           </View>
@@ -106,14 +112,15 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View
       style={{
-        backgroundColor: colors.surfaceRaised,
+        borderWidth: 1,
+        borderColor: colors.border,
         borderRadius: 10,
         flex: 1,
         padding: 12,
       }}
     >
       <Text style={{ color: colors.text, fontSize: 19, fontWeight: "700" }}>{value}</Text>
-      <Text style={{ color: colors.textMuted, fontSize: 11, marginTop: 2 }}>{label}</Text>
+      <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 2 }}>{label}</Text>
     </View>
   );
 }

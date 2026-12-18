@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   Activity,
   ArrowRight,
-  ArrowUpRight,
+  ChevronRight,
   ClipboardList,
   Droplet,
   Dumbbell,
@@ -10,14 +10,15 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import type { ComponentType } from "react";
-import { type AppEntry, findApp } from "@/catalog";
+import type { AppEntry } from "@/catalog";
 import { SERVICE } from "@/components/transit/lines";
 import { cn } from "@/lib/utils";
 import { BackLink, otherApps, PartnerName, StoreButtons } from "./shared";
 
 /*
- * Fitnexx: a rugged training floor. Square corners, a visible steel grid, heavy 2px frames,
- * tall condensed type, the app's blue as the only colour and amber hazard tape for anything not running yet.
+ * Fitnexx looks like the app itself (apps/fitnexx/lib/theme.ts): navy ground, rounded cards with a
+ * thin border, pill buttons, small tracked uppercase labels, blue as the action colour, and the
+ * app's green and amber pills for state.
  */
 
 type Icon = ComponentType<{ className?: string }>;
@@ -28,38 +29,37 @@ const STOP_ICON: Record<string, Icon> = {
 };
 const HIGHLIGHT_ICONS: Icon[] = [ClipboardList, Activity, MapPin];
 
-const frame = "border-2 border-foreground/85";
-const heading =
-  "font-display text-[clamp(2.6rem,5vw,4.25rem)] leading-[0.9] font-extrabold tracking-[0.005em] uppercase";
-const label = "text-xs font-semibold tracking-[0.16em] uppercase";
+const card = "rounded-[1.5rem] border border-border bg-surface";
+const label = "text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase";
+const heading = "text-3xl font-bold tracking-tight sm:text-4xl";
+const pill =
+  "inline-flex h-12 items-center gap-2 rounded-full px-6 text-[0.95rem] font-semibold no-underline transition-colors";
 
-/** Registration ticks in a cell's corners, like marks on a steel plate. */
-function Ticks() {
+/** A phone screen in a rounded frame, as in the app's own screenshots. */
+function Screen({ src, alt, eager }: { src: string; alt: string; eager?: boolean }) {
   return (
-    <>
-      {["top-1.5 left-1.5", "top-1.5 right-1.5", "bottom-1.5 left-1.5", "bottom-1.5 right-1.5"].map(
-        (pos) => (
-          <span key={pos} aria-hidden className={cn("pointer-events-none absolute size-2.5", pos)}>
-            <span className="absolute top-1/2 left-0 h-px w-full bg-foreground/35" />
-            <span className="absolute top-0 left-1/2 h-full w-px bg-foreground/35" />
-          </span>
-        ),
-      )}
-    </>
+    <img
+      src={src}
+      alt={alt}
+      width={360}
+      height={768}
+      loading={eager ? "eager" : "lazy"}
+      className="block h-auto w-full rounded-[1.75rem] border border-border bg-background"
+    />
   );
 }
 
 export function FitnexxPage({ app }: { app: AppEntry }) {
   const running = !SERVICE[app.status].planned;
+  const [hero, ...screens] = app.screenshots ?? [];
   return (
-    <main className="grid-plate">
-      <section className="mx-auto max-w-[80rem] px-4 pt-8 sm:px-8">
+    <main>
+      <section className="mx-auto max-w-[72rem] px-4 pt-8 sm:px-8">
         <BackLink />
 
-        {/* Hero: a spec board of welded cells. */}
-        <div className={cn("mt-8 grid grid-cols-1 bg-background lg:grid-cols-12", frame)}>
-          <div className="relative border-foreground/85 p-6 sm:p-10 lg:col-span-7 lg:border-r-2">
-            <Ticks />
+        {/* Hero: the pitch beside the app's own dashboard. */}
+        <div className="mt-8 grid items-center gap-12 lg:grid-cols-[1fr_20rem]">
+          <div>
             <div className="flex items-center gap-4">
               {app.logo && (
                 <img
@@ -72,21 +72,20 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
               )}
               <span
                 className={cn(
-                  label,
-                  "inline-flex h-7 items-center gap-2 border-2 px-2.5",
+                  "inline-flex h-7 items-center gap-2 rounded-full border px-3 text-xs font-semibold",
                   running
-                    ? "border-brand text-brand"
-                    : "border-foreground/50 text-muted-foreground",
+                    ? "border-brand/40 bg-accent text-brand"
+                    : "border-[var(--warning)]/40 text-[var(--warning)]",
                 )}
               >
-                <span aria-hidden className={cn("size-2", running ? "bg-brand" : "hazard")} />
+                <span aria-hidden className="size-1.5 rounded-full bg-current" />
                 {SERVICE[app.status].label}
               </span>
             </div>
-            <h1 className="mt-6 font-display text-[clamp(5rem,15vw,11rem)] leading-[0.8] font-black tracking-[-0.01em] uppercase">
+            <h1 className="mt-8 text-[clamp(3.25rem,8vw,5.5rem)] leading-[0.95] font-bold tracking-[-0.04em]">
               {app.name}
             </h1>
-            <p className="mt-6 max-w-[30ch] font-display text-[clamp(1.6rem,2.4vw,2.1rem)] leading-[1.05] font-bold uppercase">
+            <p className="mt-4 max-w-[24ch] text-[clamp(1.4rem,2.6vw,1.9rem)] leading-tight font-semibold tracking-tight">
               {app.tagline}
             </p>
             <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-muted-foreground">
@@ -95,78 +94,67 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
             <div className="mt-8 flex flex-wrap gap-3">
               <StoreButtons
                 app={app}
-                buttonClass="inline-flex h-13 items-center gap-2.5 border-2 border-brand bg-brand px-6 text-sm font-bold tracking-[0.12em] text-brand-foreground uppercase no-underline transition-colors hover:bg-transparent hover:text-brand"
+                buttonClass={cn(pill, "bg-brand text-brand-foreground hover:bg-brand/90")}
                 emptyClass={cn(
-                  label,
-                  "inline-flex h-13 items-center border-2 border-dashed border-foreground/40 px-6 text-muted-foreground",
+                  pill,
+                  "border border-dashed border-input font-medium text-muted-foreground",
                 )}
               />
               <a
                 href="#works-with"
-                className="inline-flex h-13 items-center gap-2 border-2 border-foreground/60 px-6 text-sm font-bold tracking-[0.12em] text-foreground uppercase no-underline transition-colors hover:border-foreground hover:bg-foreground hover:text-background"
+                className={cn(pill, "border border-input text-foreground hover:bg-muted")}
               >
                 Works with
                 <ArrowRight className="size-4" aria-hidden />
               </a>
             </div>
           </div>
-
-          {/* What it tracks: one heavy row per area. */}
-          <div className="flex flex-col border-t-2 border-foreground/85 lg:col-span-5 lg:border-t-0">
-            <div
-              className={cn(
-                label,
-                "flex items-center justify-between border-b-2 border-foreground/85 px-6 py-4 text-muted-foreground",
-              )}
-            >
-              <span>What it tracks</span>
-              <span aria-hidden>{app.stops.length.toString().padStart(2, "0")}</span>
+          {hero && (
+            <div className="mx-auto w-full max-w-60 lg:max-w-none">
+              <Screen
+                src={hero.src}
+                alt={`${app.name} ${hero.caption.toLowerCase()} screen`}
+                eager
+              />
             </div>
+          )}
+        </div>
+
+        {/* What it tracks: rows like the app's Today card. */}
+        <div className={cn(card, "mt-16 p-6 sm:p-8")}>
+          <h2 className={label}>What it tracks</h2>
+          <ul className="mt-5 grid gap-4 sm:grid-cols-3">
             {app.stops.map((stop) => {
               const Icon = STOP_ICON[stop] ?? Dumbbell;
               return (
-                <div
-                  key={stop}
-                  className="group relative flex flex-1 items-center gap-5 border-b-2 border-foreground/85 px-6 py-7 last:border-b-0"
-                >
-                  <span className="flex size-14 shrink-0 items-center justify-center bg-brand text-brand-foreground">
-                    <Icon className="size-7" />
+                <li key={stop} className="flex items-center gap-4">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-accent text-brand">
+                    <Icon className="size-6" />
                   </span>
-                  <span className="font-display text-[2.6rem] leading-none font-extrabold uppercase">
-                    {stop}
-                  </span>
-                </div>
+                  <span className="text-xl font-semibold">{stop}</span>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       </section>
 
-      {/* Screenshots: a row of framed phone screens, swiped sideways on small screens. */}
-      {app.screenshots && (
-        <section className="mx-auto max-w-[80rem] px-4 pt-24 sm:px-8">
+      {/* The rest of the app's screens. */}
+      {screens.length > 0 && (
+        <section className="mx-auto max-w-[72rem] px-4 pt-24 sm:px-8">
           <h2 className={heading}>Inside the app</h2>
           <p className="mt-3 max-w-[56ch] text-lg text-muted-foreground">
             Real screens from the Android app, filled with generated demo data.
           </p>
-          <ul className="mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0">
-            {app.screenshots.map((shot) => (
+          <ul className="mt-8 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 md:grid md:grid-cols-4 md:overflow-visible md:pb-0">
+            {screens.map((shot) => (
               <li
                 key={shot.src}
-                className="w-[62vw] max-w-64 shrink-0 snap-start lg:w-auto lg:max-w-none"
+                className="w-[62vw] max-w-64 shrink-0 snap-start md:w-auto md:max-w-none"
               >
-                <figure className={cn("bg-background", frame)}>
-                  <img
-                    src={shot.src}
-                    alt={`${app.name} ${shot.caption.toLowerCase()} screen`}
-                    width={360}
-                    height={768}
-                    loading="lazy"
-                    className="block h-auto w-full"
-                  />
-                  <figcaption className={cn(label, "border-t-2 border-foreground/85 px-4 py-3")}>
-                    {shot.caption}
-                  </figcaption>
+                <figure>
+                  <Screen src={shot.src} alt={`${app.name} ${shot.caption.toLowerCase()} screen`} />
+                  <figcaption className={cn(label, "mt-3 text-center")}>{shot.caption}</figcaption>
                 </figure>
               </li>
             ))}
@@ -174,100 +162,81 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
         </section>
       )}
 
-      {/* Highlights: three cells welded side by side. */}
-      <section className="mx-auto max-w-[80rem] px-4 pt-24 sm:px-8">
+      {/* Highlights: one card each. */}
+      <section className="mx-auto max-w-[72rem] px-4 pt-24 sm:px-8">
         <h2 className={heading}>Built for the gym floor</h2>
-        <ul className={cn("mt-8 grid grid-cols-1 bg-background md:grid-cols-3", frame)}>
+        <ul className="mt-8 grid gap-4 md:grid-cols-3">
           {app.highlights.map((highlight, i) => {
             const Icon = HIGHLIGHT_ICONS[i % HIGHLIGHT_ICONS.length];
             return (
-              <li
-                key={highlight}
-                className="relative flex min-h-56 flex-col justify-between gap-10 border-b-2 border-foreground/85 p-7 last:border-b-0 md:border-r-2 md:border-b-0 md:last:border-r-0"
-              >
-                <Ticks />
-                <Icon className="size-9 text-brand" />
-                <p className="font-display text-[1.9rem] leading-[1.02] font-bold uppercase">
-                  {highlight}
-                </p>
+              <li key={highlight} className={cn(card, "flex flex-col gap-6 p-6")}>
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-brand">
+                  <Icon className="size-6" />
+                </span>
+                <p className="text-lg leading-snug font-semibold">{highlight}</p>
               </li>
             );
           })}
         </ul>
       </section>
 
-      {/* How it works with the other apps: a load sheet. */}
-      <section id="works-with" className="mx-auto max-w-[80rem] scroll-mt-24 px-4 pt-24 sm:px-8">
+      {/* How it works with the other apps: a list card with the app's state pills. */}
+      <section id="works-with" className="mx-auto max-w-[72rem] scroll-mt-24 px-4 pt-24 sm:px-8">
         <h2 className={heading}>Works with</h2>
         <p className="mt-3 max-w-[56ch] text-lg text-muted-foreground">
           Everything passes through an encrypted folder on your phone, never through a server.
         </p>
-        <div className={cn("mt-8 bg-background", frame)}>
-          <div
-            className={cn(
-              label,
-              "hidden grid-cols-[14rem_1fr_9rem] border-b-2 border-foreground/85 px-6 py-3 text-muted-foreground md:grid",
-            )}
-          >
-            <span>With</span>
-            <span>What moves</span>
-            <span className="text-right">State</span>
-          </div>
+        <ul className={cn(card, "mt-8 divide-y divide-border")}>
           {app.transfers.map((t) => {
             const planned = t.status === "planned";
             return (
-              <div
+              <li
                 key={`${t.with}-${t.carries}`}
-                className="grid grid-cols-1 gap-2 border-b-2 border-foreground/85 px-6 py-5 last:border-b-0 md:grid-cols-[14rem_1fr_9rem] md:items-center md:gap-6"
+                className="flex flex-col gap-2 p-6 sm:flex-row sm:items-center sm:gap-6"
               >
-                <span className="flex items-center gap-2 font-display text-xl font-bold uppercase">
-                  {t.direction === "in" ? "From" : "To"} <PartnerName transfer={t} />
-                </span>
-                <span className="text-[1.05rem]">{t.carries}</span>
+                <div className="flex-1">
+                  <p className={label}>{t.direction === "in" ? "From" : "To"}</p>
+                  <p className="mt-1 text-lg font-semibold">
+                    <PartnerName transfer={t} />
+                  </p>
+                  <p className="mt-1 text-muted-foreground">{t.carries}</p>
+                </div>
                 <span
                   className={cn(
-                    "inline-flex h-8 w-fit md:justify-self-end",
-                    planned ? "hazard p-[3px]" : "bg-brand",
+                    "inline-flex h-7 w-fit items-center rounded-lg px-2.5 text-xs font-semibold",
+                    planned
+                      ? "bg-[var(--warning)] text-brand-foreground"
+                      : "border border-[var(--success)]/50 text-[var(--success)]",
                   )}
                 >
-                  <span
-                    className={cn(
-                      label,
-                      "inline-flex items-center px-3",
-                      planned ? "bg-background text-foreground" : "text-brand-foreground",
-                    )}
-                  >
-                    {planned ? "Planned" : "Running"}
-                  </span>
+                  {planned ? "Planned" : "Running"}
                 </span>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </section>
 
       {/* Other apps. */}
-      <section className="mx-auto max-w-[80rem] px-4 pt-24 pb-24 sm:px-8">
+      <section className="mx-auto max-w-[72rem] px-4 pt-24 pb-24 sm:px-8">
         <h2 className={heading}>Other DevDAJ apps</h2>
-        <ul className={cn("mt-8 grid grid-cols-1 bg-background sm:grid-cols-2", frame)}>
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
           {otherApps(app).map((other) => (
-            <li
-              key={other.slug}
-              className="border-b-2 border-foreground/85 last:border-b-0 sm:border-r-2 sm:border-b-0 sm:last:border-r-0"
-            >
+            <li key={other.slug}>
               <Link
                 to="/$slug"
                 params={{ slug: other.slug }}
-                className="group flex items-center justify-between gap-4 p-6 text-foreground no-underline transition-colors hover:bg-foreground hover:text-background"
+                className={cn(
+                  card,
+                  "group flex items-center justify-between gap-4 p-6 text-foreground no-underline transition-colors hover:border-input hover:bg-card",
+                )}
               >
                 <span>
-                  <span className="block font-display text-3xl font-extrabold uppercase">
-                    {findApp(other.slug)?.name}
-                  </span>
-                  <span className="mt-1 block text-sm opacity-70">{other.tagline}</span>
+                  <span className="block text-xl font-semibold">{other.name}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground">{other.tagline}</span>
                 </span>
-                <ArrowUpRight
-                  className="size-6 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                <ChevronRight
+                  className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                   aria-hidden
                 />
               </Link>

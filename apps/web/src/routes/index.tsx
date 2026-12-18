@@ -260,7 +260,6 @@ function SectionHeading({ title, lede }: { title: string; lede: string }) {
 
 /** Each app world's own surface, previewed in its card (see app.css). */
 const TEXTURE: Record<string, string> = {
-  fitnexx: "grid-plate",
   finance: "ledger-rule",
   pantry: "dot-grid",
 };

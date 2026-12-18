@@ -5,7 +5,7 @@
 export type AppStatus = "live" | "beta" | "coming_soon";
 
 /** Line ink on the network map; one per app, never reused. */
-export type LineColor = "scarlet" | "amber" | "green";
+export type LineColor = "blue" | "amber" | "green";
 
 /** A connection between this app and the rest of the suite, shown as a transfer on its page. */
 export interface Transfer {
@@ -74,7 +74,7 @@ export const APPS: readonly AppEntry[] = [
       "Muscle analysis, PRs, plateaus and injury-risk hints",
       "Exercise suggestions that match the equipment at your gym",
     ],
-    line: "scarlet",
+    line: "blue",
     stops: ["Workouts", "Meals", "Body & water"],
     transfers: [
       {

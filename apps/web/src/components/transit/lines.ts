@@ -2,7 +2,7 @@ import type { AppStatus, LineColor } from "@/catalog";
 
 /** CSS colour for each line ink (tokens live in app.css). */
 export const LINE_INK: Record<LineColor | "cobalt" | "porcelain", string> = {
-  scarlet: "var(--line-scarlet)",
+  blue: "var(--line-blue)",
   amber: "var(--line-amber)",
   green: "var(--line-green)",
   cobalt: "var(--line-cobalt)",

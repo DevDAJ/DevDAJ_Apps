@@ -768,7 +768,7 @@
   ],
   "narrative": {
     "northStar": "The Network Map, Printed Clean",
-    "overview": "A light, familiar product site whose signature is the transit network. Each app is one coloured line; the encrypted shared folder on the phone is the interchange where every line meets. The structure is ordinary SaaS on purpose (framed hero, cards, panels, a dark closing band), and the map carries the identity: line inks, station rings, dashed planned routes, lines that draw in once.\n\nThe suite site is near-white paper, ink-navy type and Geist. Each app page is its own world: the shell sets `[data-app]` and the page swaps ground, ink and display face (Fitnexx charcoal and scarlet with Big Shoulders Display; Finance warm graphite and amber with Fraunces; Pantry cream and leaf green with Bricolage Grotesque), while keeping the shared header, footer and line motif. Surfaces sit on soft two-layer shadows; depth is gentle, never dramatic.\n\nDensity is relaxed on marketing pages (7rem section rhythm, 80rem container) and tighter on the dashboard, which reuses the same tokens, cards and chart inks.",
+    "overview": "A light, familiar product site whose signature is the transit network. Each app is one coloured line; the encrypted shared folder on the phone is the interchange where every line meets. The structure is ordinary SaaS on purpose (framed hero, cards, panels, a dark closing band), and the map carries the identity: line inks, station rings, dashed planned routes, lines that draw in once.\n\nThe suite site is near-white paper, ink-navy type and Geist. Each app page is its own world: the shell sets `[data-app]` and the page swaps ground, ink and display face (Fitnexx the app's own navy and blue with Geist; Finance warm graphite and amber with Fraunces; Pantry cream and leaf green with Bricolage Grotesque), while keeping the shared header, footer and line motif. Surfaces sit on soft two-layer shadows; depth is gentle, never dramatic.\n\nDensity is relaxed on marketing pages (7rem section rhythm, 80rem container) and tighter on the dashboard, which reuses the same tokens, cards and chart inks.",
     "keyCharacteristics": [
       "Light near-white ground, ink-navy text, Geist Variable throughout the suite.",
       "One line ink per line, carried by thick round-capped strokes and ringed stations.",
@@ -779,7 +779,7 @@
     "rules": [
       {
         "name": "The One Ink Per Line Rule",
-        "body": "Every line ink belongs to one line: scarlet Fitnexx, amber Finance, green Pantry, cobalt the dataset. Inks appear as lines, stations, series and brand, never as decoration; a new app gets a new ink.",
+        "body": "Every line ink belongs to one line: blue Fitnexx, amber Finance, green Pantry, cobalt the dataset. Inks appear as lines, stations, series and brand, never as decoration; a new app gets a new ink.",
         "section": "colors"
       },
       {

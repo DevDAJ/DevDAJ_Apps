@@ -2,7 +2,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
-@import "@fontsource-variable/big-shoulders-display";
 @import "@fontsource-variable/fraunces";
 @import "@fontsource-variable/bricolage-grotesque";
 
@@ -15,6 +14,7 @@
   --color-line-amber: var(--line-amber);
   --color-line-green: var(--line-green);
   --color-line-cobalt: var(--line-cobalt);
+  --color-line-blue: var(--line-blue);
   --color-surface: var(--surface);
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-display);
@@ -71,6 +71,7 @@
   --line-amber: oklch(0.74 0.15 70);
   --line-green: oklch(0.6 0.14 155);
   --line-cobalt: oklch(0.56 0.17 262);
+  --line-blue: #3b82f6;
   --brand: var(--line-cobalt);
   --brand-foreground: oklch(0.99 0 0);
 
@@ -138,13 +139,14 @@
 
 /* ---- App worlds: each app page carries its own ground, ink and display face. ---- */
 
-/* Fitnexx: training floor at night, in the app's own palette (apps/fitnexx/lib/theme.ts). */
+/* Fitnexx: the app's own look (apps/fitnexx/lib/theme.ts): navy, blue, rounded cards, plain sans. */
 [data-app="fitnexx"] {
   color-scheme: dark;
-  --display-face: "Big Shoulders Display Variable", "Geist Variable", sans-serif;
-  --brand: #3b82f6;
+  --display-face: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --brand: var(--line-blue);
   --brand-foreground: #07111f;
-  --hazard: #fbbf24;
+  --success: #34d399;
+  --warning: #fbbf24;
   --background: #080b10;
   --surface: #0d121a;
   --foreground: #f4f7fb;
@@ -160,7 +162,6 @@
   --input: #344258;
   --shadow-soft: 0 1px 2px oklch(0 0 0 / 30%), 0 12px 30px -14px oklch(0 0 0 / 60%);
   --shadow-lift: 0 2px 6px oklch(0 0 0 / 35%), 0 30px 60px -24px oklch(0 0 0 / 70%);
-  --grid-dot: oklch(0.97 0.006 250 / 7%);
 }
 
 /* Finance Tracker: the ledger. Warm graphite, amber, a bookish serif with old-style figures. */
@@ -219,9 +220,7 @@
 
 /* Fitnexx is square-cornered: the gym floor has no rounded edges. */
 [data-app="fitnexx"] {
-  --radius: 0.125rem;
-  --grid-line: oklch(0.97 0.006 250 / 6%);
-  --grid-line-strong: oklch(0.97 0.006 250 / 11%);
+  --radius: 1.125rem;
 }
 
 /* Finance is a ruled ledger. */
@@ -263,23 +262,6 @@
 }
 
 /* App textures: each world's own surface. */
-.grid-plate {
-  background-image:
-    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size:
-    128px 128px,
-    128px 128px,
-    32px 32px,
-    32px 32px;
-  background-position: -1px -1px;
-}
-/* Hazard tape marks anything not running yet on the Fitnexx floor. */
-.hazard {
-  background: repeating-linear-gradient(-45deg, var(--hazard) 0 10px, var(--background) 10px 20px);
-}
 /* Gingham tablecloth for the Pantry kitchen. */
 .gingham {
   background-color: var(--card);
@@ -335,23 +317,6 @@
   }
 }
 /* App textures: each world's own surface. */
-.grid-plate {
-  background-image:
-    linear-gradient(var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line-strong) 1px, transparent 1px),
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size:
-    128px 128px,
-    128px 128px,
-    32px 32px,
-    32px 32px;
-  background-position: -1px -1px;
-}
-/* Hazard tape marks anything not running yet on the Fitnexx floor. */
-.hazard {
-  background: repeating-linear-gradient(-45deg, var(--hazard) 0 10px, var(--background) 10px 20px);
-}
 /* Gingham tablecloth for the Pantry kitchen. */
 .gingham {
   background-color: var(--card);

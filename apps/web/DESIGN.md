@@ -15,6 +15,7 @@ colors:
   brand-foreground: "oklch(0.99 0 0)"
   grid-dot: "oklch(0.21 0.02 265 / 9%)"
   line-scarlet: "oklch(0.6 0.2 30)"
+  line-blue: "#3b82f6"
   line-amber: "oklch(0.74 0.15 70)"
   line-green: "oklch(0.6 0.14 155)"
   line-cobalt: "oklch(0.56 0.17 262)"
@@ -25,7 +26,7 @@ colors:
   fitnexx-ground: "oklch(0.165 0.008 30)"
   fitnexx-card: "oklch(0.21 0.011 30)"
   fitnexx-text: "oklch(0.97 0.006 60)"
-  fitnexx-scarlet: "oklch(0.66 0.21 32)"
+  fitnexx-blue: "#3b82f6"
   finance-ground: "oklch(0.2 0.012 70)"
   finance-card: "oklch(0.245 0.015 70)"
   finance-text: "oklch(0.95 0.02 85)"
@@ -281,7 +282,7 @@ components:
 
 A light, familiar product site whose signature is the transit network. Each app is one coloured line; the encrypted shared folder on the phone is the interchange where every line meets. The structure is ordinary SaaS on purpose (framed hero, cards, panels, a dark closing band), and the map carries the identity: line inks, station rings, dashed planned routes, lines that draw in once.
 
-The suite site is near-white paper, ink-navy type and Geist. Each app page is its own world: the shell sets `[data-app]` and the page swaps ground, ink and display face (Fitnexx charcoal and scarlet with Big Shoulders Display; Finance warm graphite and amber with Fraunces; Pantry cream and leaf green with Bricolage Grotesque), while keeping the shared header, footer and line motif. Surfaces sit on soft two-layer shadows; depth is gentle, never dramatic.
+The suite site is near-white paper, ink-navy type and Geist. Each app page is its own world: the shell sets `[data-app]` and the page swaps ground, ink and display face (Fitnexx the app's own navy and blue with Geist; Finance warm graphite and amber with Fraunces; Pantry cream and leaf green with Bricolage Grotesque), while keeping the shared header, footer and line motif. Surfaces sit on soft two-layer shadows; depth is gentle, never dramatic.
 
 Density is relaxed on marketing pages (7rem section rhythm, 80rem container) and tighter on the dashboard, which reuses the same tokens, cards and chart inks.
 
@@ -324,13 +325,13 @@ Dashboard series are the line inks stepped for a light surface: `--series-1..4` 
 
 ### Named Rules
 
-**The One Ink Per Line Rule.** Every line ink belongs to one line: scarlet Fitnexx, amber Finance, green Pantry, cobalt the dataset. Inks appear as lines, stations, series and brand, never as decoration; a new app gets a new ink.
+**The One Ink Per Line Rule.** Every line ink belongs to one line: blue Fitnexx, amber Finance, green Pantry, cobalt the dataset. Inks appear as lines, stations, series and brand, never as decoration; a new app gets a new ink.
 
 **The Brand Follows The Page Rule.** UI reads `--brand`, never a fixed ink. On the suite it is cobalt; under `[data-app]` it is that app's line ink, so focus, selection, buttons and badges re-colour with the world.
 
 ## Typography
 
-**Display Font:** Geist Variable on the suite; per app via `--display-face` (`font-display`): Big Shoulders Display (Fitnexx), Fraunces (Finance), Bricolage Grotesque (Pantry), each falling back to Geist or Georgia.
+**Display Font:** Geist Variable on the suite; per app via `--display-face` (`font-display`): Geist (Fitnexx, matching the app), Fraunces (Finance), Bricolage Grotesque (Pantry), each falling back to Geist or Georgia.
 **Body Font:** Geist Variable (with ui-sans-serif, system-ui).
 **Label/Mono Font:** Geist for labels; the platform monospace for API tokens and code at 13px.
 
@@ -420,7 +421,7 @@ Four line inks meeting at a navy interchange ring (28px), then "Apps" at 1.05rem
 
 Only the landing page uses the metro-line theme. Each `/<slug>` page is its own design: the shell sets `[data-app]` (tokens, radius, display face) and the route renders that app's page component in `src/components/apps/`.
 
-- **Fitnexx, rugged grid** (`FitnexxPage.tsx`): charcoal ground with a visible steel grid (`.grid-plate`, 32px and 128px lines), square corners (`--radius: 0.125rem`), welded cells with 2px frames and corner registration ticks, Big Shoulders Display set uppercase at up to 11rem, 0.16em-tracked uppercase labels, scarlet as the only colour. Anything planned wears hazard tape (`.hazard`) around a solid label; running states are solid scarlet plates.
+- **Fitnexx, the app itself** (`FitnexxPage.tsx`): the colours of `apps/fitnexx/lib/theme.ts` (navy `#080b10` ground, `#243043` borders, blue `#3b82f6` actions), rounded cards (1.5rem) with a thin border, pill buttons, 0.14em-tracked uppercase labels, Geist throughout. The hero shows the app's dashboard screenshot; running states are green outlined pills and planned ones solid amber, as in the app.
 - **Pantry Helper, home kitchen** (`PantryPage.tsx`): cream counter, tomato (`--tomato`, brand), basil and butter, Bricolage Grotesque at 800, 1.1rem radius. A gingham tablecloth edge (`.gingham`), a drawn shelf of jars labelled with what it tracks next to a steaming pot (`.steam`, labelled as an illustration), a slightly tilted recipe card ("Keeps track of" checklist and numbered "Method"), plate cards for pairings, and buttons that press down on a solid bottom shadow.
 - **Finance Tracker, ledger** (`FinancePage.tsx`): warm graphite paper with ruled lines (`.ledger-rule`) and an amber margin rule, Fraunces with italic asides, entries numbered 01, 02 with dotted leaders. Shows no invented figures: entries read "planned", "tracked" or "included".
 

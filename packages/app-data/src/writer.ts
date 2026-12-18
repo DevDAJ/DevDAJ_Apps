@@ -408,6 +408,8 @@ export async function openWriter(db: WriterDb, options: WriterOptions): Promise<
         );
 
         const tables = Object.keys(keys);
+        // Deferred so orphaned rows (a child whose parent was deleted on another device) do not abort the rebuild.
+        await db.execAsync("PRAGMA defer_foreign_keys = ON");
         for (const table of [...tables].reverse()) {
           await db.runAsync(`DELETE FROM "${table}"`, []);
         }
@@ -422,6 +424,25 @@ export async function openWriter(db: WriterDb, options: WriterOptions): Promise<
               [row, ...entries.map(([, value]) => value)],
             );
           }
+        }
+
+        for (let pass = 0; pass < 32; pass++) {
+          const violations = await tx.getAll<{ table: string; rowid: number }>(
+            "PRAGMA foreign_key_check",
+            [],
+          );
+          if (violations.length === 0) return inserted;
+          for (const violation of violations) {
+            const table = `"${String(violation.table).replace(/"/g, '""')}"`;
+            await db.runAsync(`DELETE FROM ${table} WHERE rowid = ?`, [violation.rowid]);
+          }
+        }
+        const remaining = await tx.getAll<{ table: string; rowid: number }>(
+          "PRAGMA foreign_key_check",
+          [],
+        );
+        if (remaining.length > 0) {
+          throw new Error("Import left orphaned rows after foreign-key cleanup");
         }
         return inserted;
       });

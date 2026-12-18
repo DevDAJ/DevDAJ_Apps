@@ -32,10 +32,12 @@ export function ExercisePicker({
   visible,
   onSelect,
   onClose,
+  initialCategory,
 }: {
   visible: boolean;
   onSelect: (exercise: ExerciseAsset) => void;
   onClose: () => void;
+  initialCategory?: string;
 }) {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -43,7 +45,7 @@ export function ExercisePicker({
   const [error, setError] = useState(false);
   const [showUnavailable, setShowUnavailable] = useState(false);
   const [muscle, setMuscle] = useState<string | null>(null);
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(initialCategory ?? null);
   const [infoItem, setInfoItem] = useState<ExerciseAsset | null>(null);
   const currentGym = useAppStore((s) => s.currentGym);
 
@@ -75,8 +77,9 @@ export function ExercisePicker({
 
   useEffect(() => {
     if (!visible) return;
+    setCategory(initialCategory ?? null);
     loadData();
-  }, [visible, loadData]);
+  }, [visible, loadData, initialCategory]);
 
   useEffect(() => {
     if (!visible || error) return;

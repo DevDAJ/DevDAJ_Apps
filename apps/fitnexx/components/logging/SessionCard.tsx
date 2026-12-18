@@ -1,6 +1,14 @@
 import { Image, Text, TouchableOpacity, View } from "react-native";
+import {
+  cardioTotals,
+  formatDuration,
+  isCardio,
+  speedUnitLabel,
+  toDisplaySpeed,
+} from "../../lib/cardio";
+import { useAppStore } from "../../lib/store";
 import { colors } from "../../lib/theme";
-import type { Workout, WorkoutSet } from "../../lib/types";
+import type { ExerciseEntry, WeightUnit, Workout, WorkoutSet } from "../../lib/types";
 import { SET_TYPE_COLORS, SET_TYPE_LABELS } from "../../lib/types";
 import { useExerciseEquipment } from "../../lib/useExerciseEquipment";
 import { Badge } from "../shared/Badge";
@@ -18,6 +26,7 @@ export function SessionCard({
   onToggle: () => void;
   onExercisePress: (name: string) => void;
 }) {
+  const weightUnit = useAppStore((s) => s.weightUnit);
   const date = new Date(workout.date);
   const dayName = date.toLocaleDateString("en-US", { weekday: "short" });
   const dateStr = date.toLocaleDateString("en-US", {
@@ -152,9 +161,13 @@ export function SessionCard({
                   {ex.exerciseName}
                 </Text>
               </TouchableOpacity>
-              {ex.sets.map((set, si) => (
-                <SetRow key={`${ex.exerciseName}-${si}`} set={set} index={si} />
-              ))}
+              {isCardio(ex) ? (
+                <CardioSummary entry={ex} unit={weightUnit} />
+              ) : (
+                ex.sets.map((set, si) => (
+                  <SetRow key={`${ex.exerciseName}-${si}`} set={set} index={si} />
+                ))
+              )}
             </View>
           ))}
         </View>
@@ -201,6 +214,39 @@ function SetRow({ set, index }: { set: WorkoutSet; index: number }) {
       )}
     </View>
   );
+}
+
+function CardioSummary({ entry, unit }: { entry: ExerciseEntry; unit: WeightUnit }) {
+  const totals = cardioTotals(entry);
+  const distance = unit === "lbs" ? totals.distanceKm / 1.609344 : totals.distanceKm;
+  const distanceUnit = unit === "lbs" ? "mi" : "km";
+  const speedLabel = speedUnitLabel(unit);
+  const rounds = entry.rounds ?? 1;
+  const segments = entry.sets
+    .map((set) => {
+      const duration = formatDuration(set.durationSec ?? 0);
+      const speed = set.speed !== undefined ? toDisplaySpeed(set.speed, unit) : undefined;
+      const incline = set.incline !== undefined ? ` incl. ${set.incline}` : "";
+      if (speed !== undefined && speed > 0) {
+        return `${duration} @ ${formatSpeed(speed)} ${speedLabel}${incline}`;
+      }
+      return `${duration}${incline}`;
+    })
+    .join(", ");
+  const prefix = rounds > 1 ? `${rounds} x (${segments})` : segments;
+
+  return (
+    <View style={{ paddingVertical: 4, paddingLeft: 8 }}>
+      <Text style={{ color: colors.textSecondary, fontSize: 12 }}>
+        {prefix} | {formatDuration(totals.durationSec)} | {distance.toFixed(2)} {distanceUnit}
+      </Text>
+    </View>
+  );
+}
+
+function formatSpeed(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 function formatVol(v: number): string {

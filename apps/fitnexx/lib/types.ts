@@ -96,11 +96,16 @@ export interface WorkoutSet {
   setType: SetType;
   isPr?: boolean;
   prTypes?: PrType[];
+  durationSec?: number;
+  speed?: number;
+  incline?: number;
 }
 
 export interface ExerciseEntry {
   exerciseName: string;
   sets: WorkoutSet[];
+  kind?: "cardio";
+  rounds?: number;
 }
 
 export interface Workout {
@@ -115,10 +120,12 @@ export interface Workout {
 export interface WorkoutTemplate {
   id: string;
   name: string;
+  updatedAt?: string;
   exercises: {
     exerciseName: string;
     targetSets: number;
     targetReps: number;
+    kind?: "cardio";
   }[];
 }
 

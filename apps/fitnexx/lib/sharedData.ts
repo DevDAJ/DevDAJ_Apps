@@ -2,7 +2,16 @@ import type { Change, Writer, WriterTransaction } from "@devdaj/app-data/writer"
 import { KEYS } from "./backupSchema";
 import type { PublicChange } from "./publicData";
 import { dayKey } from "./streak";
-import type { BodyMetrics, Meal, PrType, SetType, WeightUnit, Workout, WorkoutSet } from "./types";
+import type {
+  BodyMetrics,
+  ExerciseEntry,
+  Meal,
+  PrType,
+  SetType,
+  WeightUnit,
+  Workout,
+  WorkoutSet,
+} from "./types";
 
 /**
  * This database is PRIVATE to Fitnexx (`fitnexx-data.db`); siblings cannot read it. Siblings read
@@ -12,10 +21,10 @@ import type { BodyMetrics, Meal, PrType, SetType, WeightUnit, Workout, WorkoutSe
  *
  * meals          id, date, name, calories, protein, carbs, fat, image_uri
  * workouts       id, date, title, duration, total_volume
- * workout_exercises  id (<workout_id>:<position>), workout_id, position, exercise_name
+ * workout_exercises  id (<workout_id>:<position>), workout_id, position, exercise_name, kind, rounds
  * workout_sets   id (<workout_id>:<exercise_position>:<position>), workout_id,
  *                exercise_position, position, exercise_name, weight, reps, rpe,
- *                set_type, is_pr, pr_types (JSON array), notes
+ *                set_type, is_pr, pr_types (JSON array), notes, duration_sec, speed, incline
  * body_metrics   date, weight, height, body_fat, age, sex, target_weight, activity_level
  * water_log      day (YYYY-MM-DD), ml
  * preferences    key, value: weight_unit ("kg" | "lbs"), daily_calorie_goal (kcal)
@@ -32,7 +41,7 @@ export interface Db {
 
 type SqlParam = string | number | null;
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const ROW_ID_SEPARATOR = ":";
 
@@ -162,6 +171,14 @@ CREATE INDEX IF NOT EXISTS workout_sets_workout_idx ON workout_sets (workout_id)
 CREATE INDEX IF NOT EXISTS workout_sets_exercise_idx ON workout_sets (exercise_name);
 `;
 
+const SCHEMA_V3 = `
+ALTER TABLE workout_exercises ADD COLUMN kind TEXT;
+ALTER TABLE workout_exercises ADD COLUMN rounds INTEGER;
+ALTER TABLE workout_sets ADD COLUMN duration_sec REAL;
+ALTER TABLE workout_sets ADD COLUMN speed REAL;
+ALTER TABLE workout_sets ADD COLUMN incline REAL;
+`;
+
 /** Creates or upgrades the tables. Safe to run on every launch. */
 export async function migrate(db: Db): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
@@ -174,7 +191,8 @@ export async function migrate(db: Db): Promise<void> {
   try {
     await db.withTransactionAsync(async () => {
       if (version < 1) await db.execAsync(SCHEMA_V1);
-      await db.execAsync(SCHEMA_V2);
+      if (version < 2) await db.execAsync(SCHEMA_V2);
+      if (version < 3) await db.execAsync(SCHEMA_V3);
       await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     });
   } finally {
@@ -262,6 +280,8 @@ interface ExerciseRow {
   workout_id: string;
   position: number;
   exercise_name: string;
+  kind: string | null;
+  rounds: number | null;
 }
 
 interface SetRow {
@@ -276,6 +296,9 @@ interface SetRow {
   is_pr: number | null;
   pr_types: string | null;
   notes: string | null;
+  duration_sec: number | null;
+  speed: number | null;
+  incline: number | null;
 }
 
 interface BodyMetricsRow {
@@ -313,6 +336,9 @@ function toSet(row: SetRow): WorkoutSet {
   if (row.notes !== null) set.notes = row.notes;
   if (row.is_pr !== null) set.isPr = row.is_pr === 1;
   if (row.pr_types !== null) set.prTypes = JSON.parse(row.pr_types) as PrType[];
+  if (row.duration_sec !== null) set.durationSec = row.duration_sec;
+  if (row.speed !== null) set.speed = row.speed;
+  if (row.incline !== null) set.incline = row.incline;
   return set;
 }
 
@@ -354,9 +380,15 @@ function workoutFields(workout: Workout): Record<string, SqlParam> {
 function exerciseFields(
   workoutId: string,
   position: number,
-  name: string,
+  exercise: ExerciseEntry,
 ): Record<string, SqlParam> {
-  return { workout_id: workoutId, position, exercise_name: name };
+  return {
+    workout_id: workoutId,
+    position,
+    exercise_name: exercise.exerciseName,
+    kind: opt(exercise.kind),
+    rounds: opt(exercise.rounds),
+  };
 }
 
 function setFields(
@@ -378,6 +410,9 @@ function setFields(
     is_pr: opt(set.isPr),
     pr_types: set.prTypes === undefined ? null : JSON.stringify(set.prTypes),
     notes: opt(set.notes),
+    duration_sec: opt(set.durationSec),
+    speed: opt(set.speed),
+    incline: opt(set.incline),
   };
 }
 
@@ -404,7 +439,7 @@ async function writeWorkout(
     exerciseChanges.push({
       kind: "set",
       row: exerciseRowId(workout.id, position),
-      fields: exerciseFields(workout.id, position, exercise.exerciseName),
+      fields: exerciseFields(workout.id, position, exercise),
     });
     for (const [setPosition, set] of exercise.sets.entries()) {
       setChanges.push({
@@ -520,10 +555,13 @@ export function createSharedData(getWriter: GetWriter, onChange?: (change: Publi
       const exercisesByWorkout = new Map<string, Workout["exercises"]>();
       for (const row of exercises) {
         const list = exercisesByWorkout.get(row.workout_id) ?? [];
-        list.push({
+        const entry: Workout["exercises"][number] = {
           exerciseName: row.exercise_name,
           sets: setsByExercise.get(`${row.workout_id}\u0000${row.position}`) ?? [],
-        });
+        };
+        if (row.kind !== null) entry.kind = row.kind as "cardio";
+        if (row.rounds !== null) entry.rounds = row.rounds;
+        list.push(entry);
         exercisesByWorkout.set(row.workout_id, list);
       }
       return workouts.map((row): Workout => ({

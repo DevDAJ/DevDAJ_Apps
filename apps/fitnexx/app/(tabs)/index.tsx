@@ -1,5 +1,5 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityHeatmap } from "../../components/dashboard/ActivityHeatmap";
@@ -32,7 +32,9 @@ import { computeTrainingTimeline } from "../../lib/analysis/trainingTimeline";
 import { computeVolumeDensity } from "../../lib/analysis/volumeDensity";
 import { computeWeeklyRhythm } from "../../lib/analysis/weeklyRhythm";
 import { computeWeeklySets } from "../../lib/analysis/weeklySets";
+import { withoutCardio } from "../../lib/cardio";
 import { useAppStore } from "../../lib/store";
+import { dayKey } from "../../lib/streak";
 import { colors, spacing } from "../../lib/theme";
 import type { DailySummary } from "../../lib/types";
 
@@ -41,6 +43,7 @@ const WINDOW_DAYS = 90;
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const workouts = useAppStore((s) => s.workouts);
+  const strengthWorkouts = useMemo(() => withoutCardio(workouts), [workouts]);
   const weightUnit = useAppStore((s) => s.weightUnit);
   const weeklySetsData = useAppStore((s) => s.weeklySetsData);
   const setWeeklySetsData = useAppStore((s) => s.setWeeklySetsData);
@@ -51,11 +54,11 @@ export default function DashboardScreen() {
 
   const loadAll = useCallback(async () => {
     if (workouts.length === 0) return;
-    const ws = await computeWeeklySets(workouts, 30, weightUnit);
+    const ws = await computeWeeklySets(strengthWorkouts, 30, weightUnit);
     setWeeklySetsData(ws);
-    const mt = await computeMuscleTrend(workouts, WINDOW_DAYS, weightUnit);
+    const mt = await computeMuscleTrend(strengthWorkouts, WINDOW_DAYS, weightUnit);
     setMuscleTrendData(mt);
-  }, [workouts, weightUnit, setWeeklySetsData]);
+  }, [strengthWorkouts, weightUnit, setWeeklySetsData]);
 
   useFocusEffect(
     useCallback(() => {
@@ -70,29 +73,29 @@ export default function DashboardScreen() {
   };
 
   // KPI data
-  const prCount30d = getPrCount(workouts, 30);
-  const prCountPrev = getPrCount(workouts, 60) - prCount30d;
-  const volume30d = getVolume30d(workouts);
-  const volumePrev = getVolumePrev30d(workouts);
+  const prCount30d = getPrCount(strengthWorkouts, 30);
+  const prCountPrev = getPrCount(strengthWorkouts, 60) - prCount30d;
+  const volume30d = getVolume30d(strengthWorkouts);
+  const volumePrev = getVolumePrev30d(strengthWorkouts);
   const avgWeeklySets =
     weeklySetsData.length > 0
       ? weeklySetsData.reduce((a, m) => a + m.weeklySets, 0) / weeklySetsData.length
       : 0;
 
   // New analytics
-  const prTrendData = computePrTrend(workouts, WINDOW_DAYS);
-  const volumeDensityData = computeVolumeDensity(workouts, WINDOW_DAYS);
-  const intensityData = computeIntensityEvolution(workouts, WINDOW_DAYS);
+  const prTrendData = computePrTrend(strengthWorkouts, WINDOW_DAYS);
+  const volumeDensityData = computeVolumeDensity(strengthWorkouts, WINDOW_DAYS);
+  const intensityData = computeIntensityEvolution(strengthWorkouts, WINDOW_DAYS);
   const rhythmData = computeWeeklyRhythm(workouts);
-  const topExercises = computeTopExercises(workouts, WINDOW_DAYS);
-  const injuryRisk = computeInjuryRisk(workouts);
+  const topExercises = computeTopExercises(strengthWorkouts, WINDOW_DAYS);
+  const injuryRisk = computeInjuryRisk(strengthWorkouts);
   const timeline = computeTrainingTimeline(workouts);
-  const balanceFindings = computeStrengthBalance(workouts);
-  const plateaus = detectPlateaus(workouts);
+  const balanceFindings = computeStrengthBalance(strengthWorkouts);
+  const plateaus = detectPlateaus(strengthWorkouts);
   const dailySummaries = buildDailySummaries(workouts);
 
-  const prSpark = getPrSparkline(workouts);
-  const volSpark = getVolumeSparkline(workouts);
+  const prSpark = getPrSparkline(strengthWorkouts);
+  const volSpark = getVolumeSparkline(strengthWorkouts);
 
   return (
     <ScrollView
@@ -220,7 +223,7 @@ function buildDailySummaries(
 ): DailySummary[] {
   const map = new Map<string, DailySummary>();
   for (const w of workouts) {
-    const date = w.date.split("T")[0];
+    const date = dayKey(new Date(w.date));
     const existing = map.get(date);
     if (existing) {
       existing.totalVolume += w.totalVolume;

@@ -12,12 +12,14 @@ import {
   type MuscleAchievement,
 } from "../../lib/analysis/muscleAchievement";
 import { computeWeeklySets } from "../../lib/analysis/weeklySets";
+import { withoutCardio } from "../../lib/cardio";
 import { useAppStore } from "../../lib/store";
 import { colors, fontSizes, spacing } from "../../lib/theme";
 
 export default function MuscleAnalysisScreen() {
   const insets = useSafeAreaInsets();
   const workouts = useAppStore((s) => s.workouts);
+  const strengthWorkouts = useMemo(() => withoutCardio(workouts), [workouts]);
   const weightUnit = useAppStore((s) => s.weightUnit);
   const [selectedMuscle, setSelectedMuscle] = useState<Muscle | null>(null);
   const [achievements, setAchievements] = useState<MuscleAchievement[]>([]);
@@ -27,10 +29,10 @@ export default function MuscleAnalysisScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (workouts.length === 0) return;
+    if (strengthWorkouts.length === 0) return;
     const [ach, ws] = await Promise.all([
-      computeMuscleAchievements(workouts),
-      computeWeeklySets(workouts, 30, weightUnit),
+      computeMuscleAchievements(strengthWorkouts),
+      computeWeeklySets(strengthWorkouts, 30, weightUnit),
     ]);
     setAchievements(ach);
     const map = new Map<string, { weeklySets: number; hypertrophyScore: number }>();
@@ -40,7 +42,7 @@ export default function MuscleAnalysisScreen() {
         hypertrophyScore: m.hypertrophyScore,
       });
     setWeeklySetsMap(map);
-  }, [workouts, weightUnit]);
+  }, [strengthWorkouts, weightUnit]);
 
   useFocusEffect(
     useCallback(() => {
@@ -79,7 +81,7 @@ export default function MuscleAnalysisScreen() {
     >
       <ScreenTitle>Muscles</ScreenTitle>
 
-      {workouts.length === 0 ? (
+      {strengthWorkouts.length === 0 ? (
         <View style={{ marginTop: 60, alignItems: "center" }}>
           <Text style={{ color: colors.textMuted, fontSize: fontSizes.sm }}>
             No workout data yet.

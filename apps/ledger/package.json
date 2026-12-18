@@ -1,0 +1,25 @@
+{
+  "name": "ledger",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "dev": "bun --env-file=../../.env x expo start",
+    "start": "bun --env-file=../../.env x expo start",
+    "android": "bun --env-file=../../.env x expo run:android",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "expo": "~57.0.20",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.4",
+    "react-native": "0.86.2",
+    "react-native-safe-area-context": "~5.7.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.0",
+    "@types/react": "~19.2.4",
+    "babel-preset-expo": "^57.0.10",
+    "typescript": "^7.0.2"
+  }
+}

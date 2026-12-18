@@ -154,7 +154,7 @@ function Home() {
       {/* The shared dataset: improve it, or build on it. */}
       <section className="mx-auto max-w-[80rem] px-4 pt-28 sm:px-8">
         <SectionHeading
-          title="The blue line is everyone's"
+          title="The purple line is everyone's"
           lede="The global dataset is public information the apps rely on, starting with gyms and their equipment."
         />
         <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -360,8 +360,8 @@ function Panel({
       to={to}
       className="group relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-border bg-card p-7 text-foreground no-underline shadow-[var(--shadow-soft)] transition-shadow hover:shadow-[var(--shadow-lift)]"
     >
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-line-cobalt" />
-      <span className="flex size-11 items-center justify-center rounded-xl bg-line-cobalt/10 text-line-cobalt">
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-line-purple" />
+      <span className="flex size-11 items-center justify-center rounded-xl bg-line-purple/10 text-line-purple">
         <Icon className="size-5" />
       </span>
       <span className="text-xl font-semibold tracking-tight">{title}</span>

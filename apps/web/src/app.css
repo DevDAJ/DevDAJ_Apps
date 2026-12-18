@@ -15,6 +15,7 @@
   --color-line-green: var(--line-green);
   --color-line-cobalt: var(--line-cobalt);
   --color-line-blue: var(--line-blue);
+  --color-line-purple: var(--line-purple);
   --color-surface: var(--surface);
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-display);
@@ -61,7 +62,7 @@
 
 /*
  * Site theme: a clean light product UI. The metro lines are the signature: each app owns one
- * line ink, the shared dataset is cobalt. Every surface reads these tokens, so an app page can
+ * line ink, the shared dataset is purple, the suite accent cobalt. Every surface reads these tokens, so an app page can
  * swap the whole world by setting [data-app] (see the app themes below).
  */
 :root {
@@ -72,6 +73,7 @@
   --line-green: oklch(0.6 0.14 155);
   --line-cobalt: oklch(0.56 0.17 262);
   --line-blue: #3b82f6;
+  --line-purple: oklch(0.56 0.2 305);
   --brand: var(--line-cobalt);
   --brand-foreground: oklch(0.99 0 0);
 

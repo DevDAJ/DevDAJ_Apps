@@ -19,6 +19,7 @@ colors:
   line-amber: "oklch(0.74 0.15 70)"
   line-green: "oklch(0.6 0.14 155)"
   line-cobalt: "oklch(0.56 0.17 262)"
+  line-purple: "oklch(0.56 0.2 305)"
   series-1: "oklch(0.58 0.2 30)"
   series-2: "oklch(0.55 0.17 262)"
   series-3: "oklch(0.72 0.15 70)"
@@ -300,7 +301,8 @@ A quiet cool-neutral ground so the four line inks are the only saturated colour 
 
 ### Primary
 
-- **Dataset Cobalt** (`oklch(0.56 0.17 262)`, `--line-cobalt`, `--brand` on the suite): the global dataset's line and the suite's accent. Focus outline, caret, selection tint, the "how it works" line, dataset panel rules and icon tiles.
+- **Suite Cobalt** (`oklch(0.56 0.17 262)`, `--line-cobalt`, `--brand` on the suite): the suite's accent. Focus outline, caret, selection tint, the "how it works" line.
+- **Dataset Purple** (`oklch(0.56 0.2 305)`, `--line-purple`): the global dataset's line on the map, dataset panel rules and icon tiles.
 
 ### Secondary
 
@@ -325,7 +327,7 @@ Dashboard series are the line inks stepped for a light surface: `--series-1..4` 
 
 ### Named Rules
 
-**The One Ink Per Line Rule.** Every line ink belongs to one line: blue Fitnexx, amber Finance, green Pantry, cobalt the dataset. Inks appear as lines, stations, series and brand, never as decoration; a new app gets a new ink.
+**The One Ink Per Line Rule.** Every line ink belongs to one line: blue Fitnexx, amber Finance, green Pantry, purple the dataset. Inks appear as lines, stations, series and brand, never as decoration; a new app gets a new ink.
 
 **The Brand Follows The Page Rule.** UI reads `--brand`, never a fixed ink. On the suite it is cobalt; under `[data-app]` it is that app's line ink, so focus, selection, buttons and badges re-colour with the world.
 

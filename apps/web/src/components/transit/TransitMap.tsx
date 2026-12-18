@@ -197,7 +197,7 @@ function routesFor(layout: Layout): Route[] {
     {
       id: "dataset",
       name: "Global dataset",
-      ink: LINE_INK.cobalt,
+      ink: LINE_INK.purple,
       planned: false,
       path: dataset.path,
       stops: dataset.stops.length ? [{ at: dataset.stops[0], label: "Gym map, reviewed" }] : [],

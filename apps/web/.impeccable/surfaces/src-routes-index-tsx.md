@@ -17,7 +17,7 @@ Must not feel like generic SaaS or corporate.
 
 THESIS: A clean, light product site whose signature is the transit network. Each app is a coloured line; the encrypted shared folder on your phone is the interchange where every line meets. Familiar SaaS structure (framed hero, cards, panels, CTA band) carried by line inks, station rings and the map.
 
-OWN-WORLD: Light near-white ground, ink-navy text, Geist. Line inks blue (Fitnexx), amber (Finance), green (Pantry), cobalt (dataset and site accent). Soft two-layer shadows, 0.75rem base radius, 1.75rem hero panels, pill buttons. Lines bend only at 45/90 degrees; planned is dashed.
+OWN-WORLD: Light near-white ground, ink-navy text, Geist. Line inks blue (Fitnexx), amber (Finance), green (Pantry), purple (dataset), cobalt (site accent). Soft two-layer shadows, 0.75rem base radius, 1.75rem hero panels, pill buttons. Lines bend only at 45/90 degrees; planned is dashed.
 
 APP WORLDS: Only the landing page is metro. /<slug> sets [data-app] and renders its own page: Fitnexx mirrors the app (navy, blue, rounded bordered cards, pill buttons, green and amber state pills, Geist); Pantry home kitchen (cream, tomato/basil/butter, gingham, jar shelf and steaming pot, recipe card, Bricolage); Finance ledger (graphite ruled paper, amber margin, Fraunces). Landing app cards preview each world in their top half.
 

@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Ledger",
+    "slug": "ledger",
+    "version": "0.1.0",
+    "scheme": "ledger",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": { "bundleIdentifier": "tech.devdaj.app.ledger" },
+    "android": { "package": "tech.devdaj.app.ledger" },
+    "plugins": ["expo-status-bar"]
+  }
+}

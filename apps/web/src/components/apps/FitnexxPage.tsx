@@ -17,7 +17,7 @@ import { BackLink, otherApps, PartnerName, StoreButtons } from "./shared";
 
 /*
  * Fitnexx: a rugged training floor. Square corners, a visible steel grid, heavy 2px frames,
- * tall condensed type, scarlet as the only colour and hazard tape for anything not running yet.
+ * tall condensed type, the app's blue as the only colour and amber hazard tape for anything not running yet.
  */
 
 type Icon = ComponentType<{ className?: string }>;

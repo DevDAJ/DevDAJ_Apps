@@ -67,7 +67,7 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
                   alt={app.logo.alt}
                   width={64}
                   height={64}
-                  className="size-16 shrink-0"
+                  className="size-16 shrink-0 rounded-2xl"
                 />
               )}
               <span
@@ -205,7 +205,7 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
                   className={cn(
                     "inline-flex h-7 w-fit items-center rounded-lg px-2.5 text-xs font-semibold",
                     planned
-                      ? "bg-[var(--warning)] text-brand-foreground"
+                      ? "bg-[var(--warning)] text-[#07111f]"
                       : "border border-[var(--success)]/50 text-[var(--success)]",
                   )}
                 >

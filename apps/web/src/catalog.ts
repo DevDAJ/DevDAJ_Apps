@@ -59,7 +59,7 @@ export const APPS: readonly AppEntry[] = [
     bundleId: bundleId("fitnexx"),
     // The Play listing is not public yet (404); add googlePlay back when it is.
     stores: {},
-    logo: { src: "/apps/fitnexx/logo.png", alt: "Fitnexx logo" },
+    logo: { src: "/apps/fitnexx/icon.png", alt: "Fitnexx logo" },
     shareImage: "/apps/fitnexx/icon.png",
     // Same images as apps/fitnexx/docs/screenshots (Android dev build, demo data).
     screenshots: [

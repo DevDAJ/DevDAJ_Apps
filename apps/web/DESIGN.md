@@ -331,6 +331,8 @@ Dashboard series are the line inks stepped for a light surface: `--series-1..4` 
 
 **The Brand Follows The Page Rule.** UI reads `--brand`, never a fixed ink. On the suite it is cobalt; under `[data-app]` it is that app's line ink, so focus, selection, buttons and badges re-colour with the world.
 
+**The Two Modes Rule.** Every page has a light and a dark mode. `.dark` on `<html>` (set before paint from the header toggle, else the system setting) swaps the suite tokens; each `[data-app]` world defines its other mode beside its own (`:root:not(.dark) [data-app]` for the dark-first worlds, `.dark [data-app]` for Pantry). Colours read from tokens, never fixed, except ink that sits on a fixed fill (`--on-butter`).
+
 ## Typography
 
 **Display Font:** Geist Variable on the suite; per app via `--display-face` (`font-display`): Geist (Fitnexx, matching the app), Fraunces (Finance), Bricolage Grotesque (Pantry), each falling back to Geist or Georgia.

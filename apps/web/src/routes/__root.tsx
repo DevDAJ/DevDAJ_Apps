@@ -13,6 +13,7 @@ import { auth, callbackUrl, openAuthUrl } from "../lib/auth";
 import { SITE_URL, siteUrl } from "../lib/site";
 import appCss from "../app.css?url";
 import { APPS, findApp } from "../catalog";
+import { THEME_SCRIPT, ThemeToggle } from "../components/ThemeToggle";
 import { LINE_INK } from "../components/transit/lines";
 import { Wordmark } from "../components/transit/Wordmark";
 import legacyCss from "../styles.css?url";
@@ -27,7 +28,8 @@ export const Route = createRootRoute({
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Apps by DevDAJ" },
       { name: "description", content: DESCRIPTION },
-      { name: "theme-color", content: "#fbfbfc" },
+      { name: "theme-color", content: "#fbfbfc", media: "(prefers-color-scheme: light)" },
+      { name: "theme-color", content: "#0f1220", media: "(prefers-color-scheme: dark)" },
       { property: "og:site_name", content: "Apps by DevDAJ" },
       { property: "og:type", content: "website" },
       { property: "og:title", content: "Apps by DevDAJ" },
@@ -55,8 +57,10 @@ export const Route = createRootRoute({
 
 function Root() {
   return (
-    <html lang="en">
+    // The theme script adds `.dark` before hydration, so React must not flag the class.
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
@@ -126,6 +130,7 @@ function Shell({ children }: { children: ReactNode }) {
             {links}
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             {user ? (
               <button
                 type="button"

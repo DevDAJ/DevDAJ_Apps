@@ -27,7 +27,7 @@ export function PantryPage({ app }: { app: AppEntry }) {
         <BackLink />
         <div className="mt-8 grid grid-cols-1 items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
           <div>
-            <span className="inline-flex -rotate-3 items-center gap-2 rounded-full bg-[var(--butter)] px-4 py-1.5 text-sm font-bold text-foreground shadow-[var(--shadow-soft)]">
+            <span className="inline-flex -rotate-3 items-center gap-2 rounded-full bg-[var(--butter)] px-4 py-1.5 text-sm font-bold text-[var(--on-butter)] shadow-[var(--shadow-soft)]">
               {planned ? "Still in the oven" : SERVICE[app.status].label}
             </span>
             <h1 className="mt-6 font-display text-[clamp(3.6rem,8.5vw,6.5rem)] leading-[0.92] font-extrabold tracking-[-0.03em]">
@@ -145,7 +145,7 @@ export function PantryPage({ app }: { app: AppEntry }) {
                 className={cn(
                   "shrink-0 rotate-3 rounded-full px-3 py-1 text-xs font-bold",
                   t.status === "planned"
-                    ? "bg-[var(--butter)] text-foreground"
+                    ? "bg-[var(--butter)] text-[var(--on-butter)]"
                     : "bg-[var(--basil)] text-brand-foreground",
                 )}
               >

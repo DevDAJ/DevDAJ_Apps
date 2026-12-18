@@ -1,20 +1,17 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { RefreshControl, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BodyMap } from "../../components/muscle/BodyMap";
-import { MuscleDetail, TIER_HINT } from "../../components/muscle/MuscleDetail";
-import { HintedLabel } from "../../components/shared/InfoHint";
-import { AppButton, Card, EmptyState, ScreenTitle } from "../../components/shared/ui";
+import { MuscleDetail } from "../../components/muscle/MuscleDetail";
+import { AppButton, EmptyState, ScreenTitle } from "../../components/shared/ui";
 import type { Muscle } from "../../constants/muscles";
-import { MUSCLE_COLORS } from "../../constants/muscles";
 import {
   computeMuscleAchievements,
   type MuscleAchievement,
 } from "../../lib/analysis/muscleAchievement";
 import { computeWeeklySets } from "../../lib/analysis/weeklySets";
 import { withoutCardio } from "../../lib/cardio";
-import { plural } from "../../lib/format";
 import { useAppStore } from "../../lib/store";
 import { colors, spacing } from "../../lib/theme";
 
@@ -59,15 +56,13 @@ export default function MuscleAnalysisScreen() {
     setRefreshing(false);
   };
 
-  const selectedData = useMemo(() => {
-    if (!selectedMuscle) return null;
-    return achievements.find((a) => a.muscle === selectedMuscle) ?? null;
+  const shown = useMemo(() => {
+    if (selectedMuscle) return achievements.find((a) => a.muscle === selectedMuscle) ?? null;
+    return achievements.reduce<MuscleAchievement | null>(
+      (best, a) => (!best || a.lifetimeSets > best.lifetimeSets ? a : best),
+      null,
+    );
   }, [selectedMuscle, achievements]);
-
-  const sortedAchievements = useMemo(
-    () => [...achievements].sort((a, b) => b.lifetimeSets - a.lifetimeSets),
-    [achievements],
-  );
 
   return (
     <ScrollView
@@ -99,60 +94,21 @@ export default function MuscleAnalysisScreen() {
             selectedMuscle={selectedMuscle}
           />
 
-          {/* Selected Muscle Detail */}
-          {selectedData && (
+          {/* One card: the tapped muscle, or the most trained one by default. */}
+          {shown && (
             <MuscleDetail
-              muscle={selectedData.muscle}
-              lifetimeSets={selectedData.lifetimeSets}
-              tierName={selectedData.tierName}
-              tierIcon={selectedData.tierIcon}
-              progressToNext={selectedData.progressToNext}
-              hypertrophyScore={selectedData.hypertrophyScore}
+              muscle={shown.muscle}
+              lifetimeSets={shown.lifetimeSets}
+              tierName={shown.tierName}
+              tierIcon={shown.tierIcon}
+              progressToNext={shown.progressToNext}
+              hypertrophyScore={shown.hypertrophyScore}
             />
           )}
 
-          {/* All Muscles List */}
-          <Card>
-            <HintedLabel title="All Muscles" hint={TIER_HINT} />
-            {sortedAchievements.map((ach) => (
-              <View
-                key={ach.muscle}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  paddingVertical: 10,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: MUSCLE_COLORS[ach.muscle],
-                    marginRight: 10,
-                  }}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      color: colors.text,
-                      fontSize: 13,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {ach.muscle}
-                  </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                    {plural(ach.lifetimeSets, "set")}
-                  </Text>
-                </View>
-                <Text style={{ fontSize: 16, marginRight: 8 }}>{ach.tierIcon}</Text>
-                <Text style={{ color: colors.textSecondary, fontSize: 12 }}>{ach.tierName}</Text>
-              </View>
-            ))}
-          </Card>
+          <AppButton variant="secondary" onPress={() => router.push("/muscles")}>
+            All muscle details
+          </AppButton>
         </>
       )}
     </ScrollView>

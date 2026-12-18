@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Dimensions, Text, TouchableOpacity, View } from "react-native";
+import { useRef, useState } from "react";
+import { Dimensions, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import Svg, { G, Path, Rect } from "react-native-svg";
 import { MUSCLE_COLORS, type Muscle } from "../../constants/muscles";
 import { colors, radii } from "../../lib/theme";
@@ -198,113 +198,153 @@ interface BodyMapProps {
   selectedMuscle: Muscle | null;
 }
 
+type Side = "front" | "back";
+const SIDES: Side[] = ["front", "back"];
+
 export function BodyMap({ muscleData, onSelectMuscle, selectedMuscle }: BodyMapProps) {
-  const [view, setView] = useState<"front" | "back">("front");
+  const [view, setView] = useState<Side>("front");
+  const [pageWidth, setPageWidth] = useState(0);
+  const pager = useRef<ScrollView>(null);
   const top = [...muscleData]
     .filter(([, d]) => d.weeklySets > 0)
     .sort((a, b) => b[1].weeklySets - a[1].weeklySets)
     .slice(0, 3)
     .map(([m, d]) => `${m} ${Math.round(d.weeklySets * 10) / 10} sets a week`);
-  const summary = `Body map, ${view} view. ${
-    top.length ? `Most trained: ${top.join(", ")}.` : "No muscles trained recently."
-  }`;
+  const summary = (side: Side) =>
+    `Body map, ${side} view. ${
+      top.length ? `Most trained: ${top.join(", ")}.` : "No muscles trained recently."
+    }`;
+
+  const goTo = (side: Side) => {
+    setView(side);
+    pager.current?.scrollTo({ x: SIDES.indexOf(side) * pageWidth, animated: true });
+  };
+
+  const renderMap = (side: Side) => (
+    <Svg width={MAP_WIDTH} height={MAP_HEIGHT} viewBox={`0 0 ${VW} ${VH}`}>
+      <Rect
+        x="0"
+        y="0"
+        width={VW}
+        height={VH}
+        fill="transparent"
+        onPress={() => onSelectMuscle(null)}
+      />
+      {/* Adductors (mapped to Quads for display) */}
+      {side === "front" &&
+        ADDUCTOR_PATHS_FRONT.map((d) => {
+          const data = muscleData.get("Quads");
+          const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
+          const color = MUSCLE_COLORS.Quads || colors.textMuted;
+          const isSelected = selectedMuscle === "Quads";
+          return (
+            <Path
+              key={d}
+              d={d}
+              fill={color}
+              opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
+              stroke={isSelected ? colors.text : colors.border}
+              strokeWidth={isSelected ? 2 : 0.5}
+              onPress={() => onSelectMuscle("Quads")}
+            />
+          );
+        })}
+
+      {MUSCLE_GROUPS.map((group) => {
+        const paths = side === "front" ? group.front : group.back;
+        if (!paths) return null;
+
+        const data = muscleData.get(group.muscle);
+        const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
+        const baseColor = MUSCLE_COLORS[group.muscle] || colors.textMuted;
+        const isSelected = selectedMuscle === group.muscle;
+
+        return (
+          <G
+            key={group.muscle}
+            transform={
+              group.muscle === "Calves" && side === "front" ? "translate(0, -90)" : undefined
+            }
+          >
+            {paths.map((d, i) => (
+              <Path
+                key={`${group.muscle}-${i}`}
+                d={d}
+                fill={baseColor}
+                opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
+                stroke={isSelected ? colors.text : colors.border}
+                strokeWidth={isSelected ? 2 : 0.5}
+                onPress={() => onSelectMuscle(group.muscle)}
+              />
+            ))}
+          </G>
+        );
+      })}
+    </Svg>
+  );
 
   return (
-    <View style={{ alignItems: "center" }}>
-      <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
-        {(["front", "back"] as const).map((v) => (
+    <View onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}>
+      {pageWidth > 0 && (
+        <ScrollView
+          ref={pager}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={(e) =>
+            setView(SIDES[Math.round(e.nativeEvent.contentOffset.x / pageWidth)] ?? "front")
+          }
+        >
+          {SIDES.map((side) => (
+            <View
+              key={side}
+              accessible
+              accessibilityLabel={summary(side)}
+              style={{ width: pageWidth, alignItems: "center" }}
+            >
+              {renderMap(side)}
+            </View>
+          ))}
+        </ScrollView>
+      )}
+
+      {/* Page indicator; also tappable for anyone who does not swipe. */}
+      <View style={{ flexDirection: "row", justifyContent: "center", gap: 4, marginTop: 8 }}>
+        {SIDES.map((side) => (
           <TouchableOpacity
-            key={v}
-            onPress={() => setView(v)}
+            key={side}
+            onPress={() => goTo(side)}
             accessibilityRole="tab"
-            accessibilityLabel={`${v} view`}
-            accessibilityState={{ selected: view === v }}
+            accessibilityLabel={`${side} view`}
+            accessibilityState={{ selected: view === side }}
             style={{
-              paddingHorizontal: 20,
-              paddingVertical: 8,
               minHeight: 44,
-              justifyContent: "center",
-              borderRadius: radii.full,
-              backgroundColor: view === v ? colors.brand : colors.transparent,
-              borderWidth: 1,
-              borderColor: view === v ? colors.brand : colors.borderStrong,
+              paddingHorizontal: 12,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
             }}
           >
+            <View
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: radii.full,
+                backgroundColor: view === side ? colors.brand : colors.borderStrong,
+              }}
+            />
             <Text
               style={{
-                color: view === v ? colors.onBrand : colors.textSecondary,
+                color: view === side ? colors.text : colors.textMuted,
                 fontSize: 13,
                 fontWeight: "600",
                 textTransform: "capitalize",
               }}
             >
-              {v}
+              {side}
             </Text>
           </TouchableOpacity>
         ))}
-      </View>
-
-      <View accessible accessibilityLabel={summary}>
-        <Svg width={MAP_WIDTH} height={MAP_HEIGHT} viewBox={`0 0 ${VW} ${VH}`}>
-          <Rect
-            x="0"
-            y="0"
-            width={VW}
-            height={VH}
-            fill="transparent"
-            onPress={() => onSelectMuscle(null)}
-          />
-          {/* Adductors (mapped to Quads for display) */}
-          {view === "front" &&
-            ADDUCTOR_PATHS_FRONT.map((d) => {
-              const data = muscleData.get("Quads");
-              const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
-              const color = MUSCLE_COLORS.Quads || colors.textMuted;
-              const isSelected = selectedMuscle === "Quads";
-              return (
-                <Path
-                  key={d}
-                  d={d}
-                  fill={color}
-                  opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
-                  stroke={isSelected ? colors.text : colors.border}
-                  strokeWidth={isSelected ? 2 : 0.5}
-                  onPress={() => onSelectMuscle("Quads")}
-                />
-              );
-            })}
-
-          {MUSCLE_GROUPS.map((group) => {
-            const paths = view === "front" ? group.front : group.back;
-            if (!paths) return null;
-
-            const data = muscleData.get(group.muscle);
-            const intensity = data ? Math.min(data.hypertrophyScore / 100, 1) : 0;
-            const baseColor = MUSCLE_COLORS[group.muscle] || colors.textMuted;
-            const isSelected = selectedMuscle === group.muscle;
-
-            return (
-              <G
-                key={group.muscle}
-                transform={
-                  group.muscle === "Calves" && view === "front" ? "translate(0, -90)" : undefined
-                }
-              >
-                {paths.map((d, i) => (
-                  <Path
-                    key={`${group.muscle}-${i}`}
-                    d={d}
-                    fill={baseColor}
-                    opacity={isSelected ? 0.9 : 0.15 + intensity * 0.65}
-                    stroke={isSelected ? colors.text : colors.border}
-                    strokeWidth={isSelected ? 2 : 0.5}
-                    onPress={() => onSelectMuscle(group.muscle)}
-                  />
-                ))}
-              </G>
-            );
-          })}
-        </Svg>
       </View>
     </View>
   );

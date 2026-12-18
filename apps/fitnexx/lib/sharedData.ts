@@ -660,6 +660,9 @@ export function createSharedData(getWriter: GetWriter, onChange?: (change: Publi
         return Object.fromEntries(rows.map((row) => [row.day, row.ml])) as Record<string, number>;
       }),
     saveWaterLog: (log: Record<string, number>) => write((tx) => writeWaterLog(tx, log)),
+    // Increments merge across devices, so concurrent taps on two phones both count.
+    addWater: (day: string, ml: number) =>
+      write((tx) => tx.write("water_log", [{ kind: "increment", row: day, field: "ml", by: ml }])),
 
     async getWeightUnit(): Promise<WeightUnit> {
       return (await getPreference("weight_unit")) === "lbs" ? "lbs" : "kg";

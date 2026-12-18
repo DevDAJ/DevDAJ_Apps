@@ -9,13 +9,14 @@ import { CryptoError } from "@devdaj/crypto";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { EXTRA_KEYS, KEYS, parseBackupExtra, parseImport } from "./backupSchema";
+import { EXTRA_KEYS, KEYS, isValidKeyedValue, parseBackupExtra, parseImport } from "./backupSchema";
 import { clearCache } from "./computationCache";
-import { getBackupContext, rebuildPublicSummaries } from "./database";
+import { getBackupContext, rebuildPublicSummaries, sharedData } from "./database";
 import { getBackupCrypto, getKeyManager } from "./encryption";
+import { splitKeyedData } from "./sharedData";
 import { storage } from "./storage";
 import { useAppStore } from "./store";
-import { createEmptySyncTombstones } from "./syncProtocol";
+import { createEmptySyncTombstones, type ExtraSyncData } from "./syncProtocol";
 
 const APP = "fitnexx";
 
@@ -76,13 +77,88 @@ export async function pickBackupFile(): Promise<{
   return { kind: format === "devdaj-backup" ? "encrypted" : "legacy", text };
 }
 
-/** Replaces all local data from an old plain JSON backup. */
+function backupSettings(extra: unknown): { sync: ExtraSyncData; rest: [string, string][] } {
+  const entries = Object.fromEntries(parseBackupExtra(extra));
+  const readArray = (key: string): unknown[] => {
+    const raw = entries[key];
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+  const readSchedule = (): unknown => {
+    const raw = entries[KEYS.SCHEDULE];
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+  const sync: ExtraSyncData = {
+    [KEYS.TEMPLATES]: readArray(KEYS.TEMPLATES),
+    [KEYS.SCHEDULE]: readSchedule(),
+    [KEYS.MEAL_TEMPLATES]: readArray(KEYS.MEAL_TEMPLATES),
+    [KEYS.GYMS]: readArray(KEYS.GYMS),
+    [KEYS.SYNC_TOMBSTONES]: createEmptySyncTombstones(),
+  };
+  const rest = (Object.keys(entries) as (typeof EXTRA_KEYS)[number][])
+    .filter(
+      (key) =>
+        key !== KEYS.TEMPLATES &&
+        key !== KEYS.MEAL_TEMPLATES &&
+        key !== KEYS.SCHEDULE &&
+        key !== KEYS.GYMS,
+    )
+    .map((key) => [key, entries[key]] as [string, string]);
+  return { sync, rest };
+}
+
+async function mergeRestSettings(entries: [string, string][]): Promise<void> {
+  if (entries.length === 0) return;
+  const existing = await AsyncStorage.multiGet(entries.map(([key]) => key));
+  const missing = entries.filter(([,], index) => existing[index][1] === null);
+  if (missing.length > 0) await AsyncStorage.multiSet(missing);
+}
+
+/** Merges an old plain JSON backup into this device. Never wipes existing data. */
 export async function importLegacyBackup(text: string): Promise<void> {
   const data = parseImport(text);
-  await storage.replaceKeyedData({
-    ...data,
+  const { shared, rest } = splitKeyedData(data);
+  // Merge shared rows into the private log without logging a purge.
+  await sharedData.importLegacy(shared);
+  const parsedRest = Object.fromEntries(
+    rest.map(([key, value]) => [key, JSON.parse(value)] as const),
+  );
+  const sync: ExtraSyncData = {
+    [KEYS.TEMPLATES]: Array.isArray(parsedRest[KEYS.TEMPLATES]) ? parsedRest[KEYS.TEMPLATES] : [],
+    [KEYS.SCHEDULE]:
+      parsedRest[KEYS.SCHEDULE] && typeof parsedRest[KEYS.SCHEDULE] === "object"
+        ? (parsedRest[KEYS.SCHEDULE] as Record<string, unknown>)
+        : null,
+    [KEYS.MEAL_TEMPLATES]: Array.isArray(parsedRest[KEYS.MEAL_TEMPLATES])
+      ? parsedRest[KEYS.MEAL_TEMPLATES]
+      : [],
+    [KEYS.GYMS]: Array.isArray(parsedRest[KEYS.GYMS]) ? parsedRest[KEYS.GYMS] : [],
     [KEYS.SYNC_TOMBSTONES]: createEmptySyncTombstones(),
+  };
+  await storage.mergeSyncSettings(sync);
+  const keepRest = rest.filter(([key]) => {
+    return (
+      key !== KEYS.TEMPLATES &&
+      key !== KEYS.MEAL_TEMPLATES &&
+      key !== KEYS.SCHEDULE &&
+      key !== KEYS.GYMS &&
+      key !== KEYS.SYNC_TOMBSTONES &&
+      isValidKeyedValue(key, parsedRest[key])
+    );
   });
+  await mergeRestSettings(keepRest);
+  await rebuildPublicSummaries();
   clearCache();
   await useAppStore.getState().loadAll();
 }
@@ -98,7 +174,11 @@ export async function restoreEncryptedBackup(text: string, unlock?: BackupUnlock
     crypto: await getBackupCrypto(),
     unlock,
   });
-  if (result.extra !== undefined) await AsyncStorage.multiSet(parseBackupExtra(result.extra));
+  if (result.extra !== undefined) {
+    const { sync, rest } = backupSettings(result.extra);
+    await storage.mergeSyncSettings(sync);
+    await mergeRestSettings(rest);
+  }
   await rebuildPublicSummaries();
   clearCache();
   await useAppStore.getState().loadAll();

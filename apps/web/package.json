@@ -6,9 +6,10 @@
   "scripts": {
     "dev": "vp dev --port 3001",
     "build": "vp build",
-    "start": "bun --env-file=../../.env server.ts",
     "test": "vp test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "preview": "vp preview --port 8787",
+    "deploy": "EXPO_PUBLIC_API_URL= bun run --cwd ../pantry build && vp build && mkdir -p .cloudflare/output/v1/workers/default/assets/pantry && cp -R ../pantry/dist .cloudflare/output/v1/workers/default/assets/pantry/app && cf deploy --prebuilt"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -41,10 +42,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.0",
     "@types/bun": "^1.3.0",
     "@types/react": "~19.2.4",
     "@types/react-dom": "~19.2.3",
     "@vitejs/plugin-react": "6.3.0",
+    "cf": "^1.2.0",
     "typescript": "^7.0.2",
     "vite": "catalog:",
     "vite-plus": "catalog:"

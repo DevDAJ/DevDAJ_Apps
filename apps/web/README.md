@@ -1,14 +1,14 @@
 # Web
 
 The DevDAJ website, admin dashboard and API in one [TanStack Start](https://tanstack.com/start)
-app (React, SSR) on Bun. The [Elysia](https://elysiajs.com) API is mounted at `/api/*`, so the mobile
+app (React, SSR), hosted on Cloudflare Workers. The [Elysia](https://elysiajs.com) API is mounted at `/api/*`, so the mobile
 apps call the same server: `/api/v<version>/<app>/...`, e.g. `/api/v1/fitnexx/ai/chat`.
 
 ```bash
 cp .env.example .env
 vp run web#dev            # http://localhost:3001, API docs at /api/docs (not in production)
 vp run web#test
-vp run web#build && bun apps/web/server.ts   # production
+vp run web#preview       # after vp run web#build: the Worker in workerd at http://localhost:8787
 ```
 
 Apply the shared schema migrations from [`packages/db`](../../packages/db)
@@ -42,15 +42,67 @@ They are copies of `apps/fitnexx/docs/screenshots` (dark `<name>.jpg`, light `<n
 
 ## Pantry Helper web app
 
-In production the same server serves `/pantry/app/` from the Pantry web export. Run
-`vp run pantry#build` or `bun run ready` first. `vp dev` does not serve it; use the Expo dev server
-(`vp run pantry#dev`, then `w`) while working on the PWA.
+In production the same Worker serves `/pantry/app/` from the Pantry web export: `deploy` builds it
+and copies it into the Worker's static assets, and `src/server.ts` falls back to its `index.html`
+for app routes. `vp dev` does not serve it; use the Expo dev server (`vp run pantry#dev`, then `w`)
+while working on the PWA.
+
+## Deploy (Cloudflare Workers)
+
+`vp build` targets the Workers runtime through `@cloudflare/vite-plugin`; the Worker is configured
+in `cloudflare.config.ts` (`nodejs_compat`, logs and traces on) and deployed with the `cf` CLI.
+`vp dev` and tests still run on Node.
+
+```bash
+cd apps/web
+npx cf auth login                        # once per machine (or CLOUDFLARE_API_TOKEN in CI)
+npx cf deploy --prebuilt --dry-run       # after vp build: checks the output, uploads nothing
+bun run deploy                           # builds Pantry web + site, then deploys
+```
+
+The first deploy creates the `devdaj-web` Worker and needs the required secrets in one go, for
+example from a gitignored file in `.env` format: `npx cf deploy --prebuilt --secrets-file <file>`.
+After that, set or rotate one with `npx cf workers secrets update <NAME> --worker devdaj-web`.
+Secrets persist across deploys. Add a custom domain in the Cloudflare dashboard (Workers, then
+Settings, then Domains and Routes) and use that origin for `VITE_SITE_URL`.
+
+`vp run web#preview` runs the built Worker locally; its secrets come from the repo root `.env`
+(only the ones declared in `cloudflare.config.ts`). Logs: `npx cf observability tail --worker devdaj-web`.
+
+| Variable                                                                   | Where                   | Required | Purpose                                                                      |
+| -------------------------------------------------------------------------- | ----------------------- | -------- | ---------------------------------------------------------------------------- |
+| `SUPABASE_URL`                                                             | Worker secret           | yes      | Shared Supabase project URL                                                  |
+| `SUPABASE_ANON_KEY`                                                        | Worker secret           | yes      | Publishable key, verifies user sessions                                      |
+| `SUPABASE_SERVICE_ROLE_KEY`                                                | Worker secret           | yes      | Server-only admin key (bypasses RLS)                                         |
+| `OPENROUTER_API_KEY`                                                       | Worker secret           | yes      | Fitnexx AI chat, food scanner, Pantry recipe fallback                        |
+| `FITNEXX_REVENUECAT_WEBHOOK_SECRET`                                        | Worker secret           | for Pro  | Verifies RevenueCat webhooks                                                 |
+| `FITNEXX_REVENUECAT_SECRET_API_KEY`                                        | Worker secret           | for Pro  | Checks Pro entitlements with RevenueCat                                      |
+| `FITNEXX_REVENUECAT_PRO_ENTITLEMENT`                                       | Worker secret           | no       | Entitlement id (default `pro`)                                               |
+| `FITNEXX_ALLOW_GUESTS`                                                     | Worker secret           | no       | `true` lets guests use member routes (default off)                           |
+| `FITNEXX_AI_MODELS`                                                        | Worker secret           | no       | Pro chat model allowlist (default catalog)                                   |
+| `FITNEXX_FOOD_VISION_MODEL`, `FITNEXX_FOOD_NUTRITION_MODEL`                | Worker secret           | no       | Food scanner models (defaults in `env.ts`)                                   |
+| `FITNEXX_USDA_API_KEY`                                                     | Worker secret           | no       | USDA nutrition lookups                                                       |
+| `FITNEXX_POSTHOG_API_KEY`, `POSTHOG_HOST`                                  | Worker secret           | no       | Errors-only API telemetry; unset sends nothing                               |
+| `PANTRY_YOUTUBE_API_KEY`                                                   | Worker secret           | no       | YouTube recipe imports                                                       |
+| `PANTRY_RECIPE_MODEL`                                                      | Worker secret           | no       | Recipe parse fallback model                                                  |
+| `ADMIN_USER_IDS`                                                           | Worker secret           | no       | Supabase user ids allowed into `/admin`                                      |
+| `API_CORS_ORIGINS`                                                         | Worker secret           | no       | Extra browser origins; the hosted site and Pantry web are same-origin        |
+| `GOOGLE_PLAY_REPORTS_BUCKET`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`           | Worker secret           | no       | Play install metrics                                                         |
+| `APP_STORE_CONNECT_ISSUER_ID`, `_KEY_ID`, `_PRIVATE_KEY`, `_VENDOR_NUMBER` | Worker secret           | no       | App Store download metrics                                                   |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`                              | build env (root `.env`) | yes      | Browser sign-in; inlined at build                                            |
+| `VITE_SITE_URL`                                                            | build env (root `.env`) | no       | Public origin for canonical and Open Graph URLs                              |
+| `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`                | build env (root `.env`) | yes      | Pantry web export; `deploy` forces `EXPO_PUBLIC_API_URL` empty (same origin) |
+
+Optional variables are not declared in `cloudflare.config.ts`, so they are not required at deploy;
+set them as secrets when you need them. `PORT`, `VITE_ADMIN_DEV_BYPASS` and `ADMIN_DEV_USER_ID` are
+local only.
 
 ## Layout
 
 ```
-server.ts               production server (Bun): static assets + Start handler
+cloudflare.config.ts    Worker config: compatibility, observability, assets and secret bindings
 src/
+  server.ts             Worker entry: compiles the API at startup, Pantry SPA fallback, Start handler
   catalog.ts            every DevDAJ app (client + server safe)
   routes/               pages; routes/api/$.ts hands /api/* to Elysia
   components/, lib/     UI pieces, browser auth (lib/auth.ts) and API helper (lib/api.ts)

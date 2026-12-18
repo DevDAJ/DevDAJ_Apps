@@ -70,8 +70,9 @@ the exact workflow. Never edit a migration that may already be applied.
 
 ## Builds and releases
 
-- Web production: `vp run web#build && bun apps/web/server.ts` (static assets
-  - TanStack Start handler + Elysia API on one Bun server).
+- Web production: Cloudflare Workers. `bun run --cwd apps/web deploy` builds the
+  Pantry web export and the site, then deploys with the `cf` CLI; secrets and the
+  full variable list are in [apps/web/README.md](../apps/web/README.md#deploy-cloudflare-workers).
 - Fitnexx Android: push a tag `fitnexx-vX.Y.Z` (or run the workflow manually).
   `.github/workflows/fitnexx-android-release.yml` builds a signed AAB/APK and
   attaches them to a GitHub release. Real RevenueCat purchases need a

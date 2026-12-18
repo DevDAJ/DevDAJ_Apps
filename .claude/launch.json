@@ -16,8 +16,8 @@
     {
       "name": "web-prod",
       "runtimeExecutable": "bun",
-      "runtimeArgs": ["apps/web/server.ts"],
-      "port": 3001
+      "runtimeArgs": ["run", "--cwd", "apps/web", "preview"],
+      "port": 8787
     }
   ]
 }

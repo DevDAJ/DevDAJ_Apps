@@ -13,6 +13,7 @@ import type {
   MetricsReminder,
   MuscleWeeklyData,
   Schedule,
+  TimeFormat,
   WeightUnit,
   Workout,
   WorkoutTemplate,
@@ -22,6 +23,7 @@ interface AppState {
   workouts: Workout[];
   templates: WorkoutTemplate[];
   weightUnit: WeightUnit;
+  timeFormat: TimeFormat;
   weeklySetsData: MuscleWeeklyData[];
   schedule: Schedule | null;
   meals: Meal[];
@@ -40,6 +42,7 @@ interface AppState {
   addWorkout: (workout: Workout) => Promise<void>;
   deleteWorkout: (id: string) => Promise<void>;
   setWeightUnit: (unit: WeightUnit) => Promise<void>;
+  setTimeFormat: (format: TimeFormat) => Promise<void>;
   addTemplate: (template: WorkoutTemplate) => Promise<void>;
   deleteTemplate: (id: string) => Promise<void>;
   setWeeklySetsData: (data: MuscleWeeklyData[]) => void;
@@ -65,6 +68,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   workouts: [],
   templates: [],
   weightUnit: "kg",
+  timeFormat: "auto",
   weeklySetsData: [],
   schedule: null,
   meals: [],
@@ -87,6 +91,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       workouts,
       templates,
       weightUnit,
+      timeFormat,
       schedule,
       meals,
       mealTemplates,
@@ -101,6 +106,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       storage.getWorkouts(),
       storage.getTemplates(),
       storage.getWeightUnit(),
+      storage.getTimeFormat(),
       storage.getSchedule(),
       storage.getMeals(),
       storage.getMealTemplates(),
@@ -133,6 +139,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       workouts,
       templates,
       weightUnit,
+      timeFormat,
       schedule,
       meals,
       mealTemplates,
@@ -169,6 +176,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setWeightUnit: async (unit) => {
     await storage.setWeightUnit(unit);
     set({ weightUnit: unit });
+  },
+
+  setTimeFormat: async (format) => {
+    await storage.setTimeFormat(format);
+    set({ timeFormat: format });
   },
 
   addTemplate: async (template) => {

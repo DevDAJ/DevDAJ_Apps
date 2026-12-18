@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExerciseSuggestions } from "../../components/ExerciseSuggestions";
@@ -20,6 +21,7 @@ import { useToast } from "../../components/shared/Toast";
 import { AppButton, EmptyState, ScreenTitle } from "../../components/shared/ui";
 import { TodaySchedule } from "../../components/TodaySchedule";
 import { detectPrs, detectSessionVolumePr } from "../../lib/analysis/prDetection";
+import { KEYS } from "../../lib/backupSchema";
 import { withoutCardio } from "../../lib/cardio";
 import { isExerciseAvailable } from "../../lib/gyms";
 import { useAppStore } from "../../lib/store";
@@ -40,6 +42,7 @@ export default function LoggingScreen() {
   const insets = useSafeAreaInsets();
   const workouts = useAppStore((s) => s.workouts);
   const addWorkout = useAppStore((s) => s.addWorkout);
+  const deleteWorkout = useAppStore((s) => s.deleteWorkout);
   const currentGym = useAppStore((s) => s.currentGym);
   const schedule = useAppStore((s) => s.schedule);
   const templates = useAppStore((s) => s.templates);
@@ -55,11 +58,41 @@ export default function LoggingScreen() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [view, setView] = useState<"log" | "history">("log");
   const [infoItem, setInfoItem] = useState<ExerciseAsset | null>(null);
-  const [startTime] = useState(Date.now());
+  const [startTime, setStartTime] = useState<number | null>(null);
   const [showOptions, setShowOptions] = useState(false);
-  // UI-only "set done" ticks, parallel to exercises[i].sets[j]; never saved.
+  // "Set done" ticks, parallel to exercises[i].sets[j]; kept in the draft, never in the session.
   const [done, setDone] = useState<boolean[][]>([]);
+  // The past session being edited, or null while logging a new workout.
+  const [editingWorkout, setEditingWorkout] = useState<Workout | null>(null);
+  const [restored, setRestored] = useState(false);
   const restTimer = useRestTimer();
+
+  // Restore the in-progress workout so closing or killing the app does not lose it.
+  useEffect(() => {
+    AsyncStorage.getItem(KEYS.ACTIVE_WORKOUT)
+      .then((raw) => {
+        if (!raw) return;
+        const draft = JSON.parse(raw) as Partial<WorkoutDraft>;
+        if (!Array.isArray(draft.exercises) || draft.exercises.length === 0) return;
+        setTitle(draft.title ?? "");
+        setExercises(draft.exercises);
+        setDone(Array.isArray(draft.done) ? draft.done : []);
+        setStartTime(draft.startTime ?? null);
+        setEditingWorkout(draft.editingWorkout ?? null);
+      })
+      .catch(() => {})
+      .finally(() => setRestored(true));
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    if (exercises.length === 0) {
+      void AsyncStorage.removeItem(KEYS.ACTIVE_WORKOUT);
+      return;
+    }
+    const draft: WorkoutDraft = { title, exercises, done, startTime, editingWorkout };
+    void AsyncStorage.setItem(KEYS.ACTIVE_WORKOUT, JSON.stringify(draft));
+  }, [restored, title, exercises, done, startTime, editingWorkout]);
 
   const toggleSetDone = (ei: number, si: number) => {
     const next = !done[ei]?.[si];
@@ -85,6 +118,8 @@ export default function LoggingScreen() {
     setExercises([]);
     setTitle("");
     setDone([]);
+    setStartTime(null);
+    setEditingWorkout(null);
     restTimer.skip();
   };
 
@@ -101,6 +136,7 @@ export default function LoggingScreen() {
           sets: [{ weight: 0, reps: 0, setType: "normal" }],
         };
     setExercises((e) => [...e, newEntry]);
+    setStartTime((t) => t ?? Date.now());
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
@@ -148,17 +184,29 @@ export default function LoggingScreen() {
       return;
     }
 
-    const duration = Math.floor((Date.now() - startTime) / 1000);
-    const workout: Workout = {
-      id: `w_${Date.now()}`,
-      date: new Date().toISOString(),
-      title: title || `Workout ${new Date().toLocaleDateString()}`,
-      exercises,
-      duration,
-      totalVolume: calculateTotalVolume(),
-    };
+    // Copies, so the PR loop below never mutates React state; old PR flags are recomputed.
+    const savedExercises = exercises.map((e) => ({
+      ...e,
+      sets: e.sets.map(({ isPr: _isPr, prTypes: _prTypes, ...s }) => s),
+    }));
+    const workout: Workout = editingWorkout
+      ? {
+          ...editingWorkout,
+          title: title || editingWorkout.title,
+          exercises: savedExercises,
+          totalVolume: calculateTotalVolume(),
+        }
+      : {
+          id: `w_${Date.now()}`,
+          date: new Date(startTime ?? Date.now()).toISOString(),
+          title: title || `Workout ${new Date().toLocaleDateString()}`,
+          exercises: savedExercises,
+          duration: startTime ? Math.floor((Date.now() - startTime) / 1000) : 0,
+          totalVolume: calculateTotalVolume(),
+        };
+    const others = workouts.filter((w) => w.id !== workout.id);
 
-    const prResults = detectPrs(withoutCardio([...workouts, workout]));
+    const prResults = detectPrs(withoutCardio([...others, workout]));
     const recentPrs = prResults.filter((pr) => pr.date === workout.date);
     for (const pr of recentPrs) {
       const ex = workout.exercises.find((e) => e.exerciseName === pr.exerciseName);
@@ -176,13 +224,13 @@ export default function LoggingScreen() {
     await addWorkout(workout);
 
     const prCount = recentPrs.length;
-    const sessionPr = detectSessionVolumePr(workouts, workout);
+    const sessionPr = detectSessionVolumePr(others, workout);
     if (prCount > 0) {
       toast.showToast(`${plural(prCount, "new PR")} detected!`, "pr");
     } else if (sessionPr) {
       toast.showToast("New session volume PR!", "pr");
     } else {
-      toast.showToast("Workout saved!", "success");
+      toast.showToast(editingWorkout ? "Workout updated!" : "Workout saved!", "success");
     }
 
     resetWorkout();
@@ -193,7 +241,37 @@ export default function LoggingScreen() {
     setExercises(newExercises);
     setTitle(template.name);
     setDone([]);
+    setStartTime((t) => t ?? Date.now());
   };
+
+  const editWorkout = (w: Workout) => {
+    if (exercises.length > 0) {
+      showDialog(
+        "Workout in progress",
+        "Finish or discard the current workout before editing a past one.",
+      );
+      return;
+    }
+    setEditingWorkout(w);
+    setTitle(w.title);
+    setExercises(w.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s })) })));
+    setDone([]);
+    setStartTime(null);
+    setView("log");
+  };
+
+  const confirmDelete = (w: Workout) =>
+    showDialog("Delete workout?", `"${w.title}" will be removed permanently.`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          if (editingWorkout?.id === w.id) resetWorkout();
+          void deleteWorkout(w.id).then(() => toast.showToast("Workout deleted", "success"));
+        },
+      },
+    ]);
 
   const saveAsTemplate = async () => {
     if (exercises.length === 0) {
@@ -219,10 +297,16 @@ export default function LoggingScreen() {
   const setCount = exercises.reduce((a, ex) => a + ex.sets.length, 0);
 
   const confirmDiscard = () =>
-    showDialog("Discard workout?", "Everything logged in this workout will be removed.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Discard", style: "destructive", onPress: resetWorkout },
-    ]);
+    showDialog(
+      editingWorkout ? "Discard changes?" : "Discard workout?",
+      editingWorkout
+        ? "Your edits to this session will be lost."
+        : "Everything logged in this workout will be removed.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: resetWorkout },
+      ],
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -267,6 +351,8 @@ export default function LoggingScreen() {
                     isExpanded={isExpanded}
                     onToggle={() => setExpandedId(isExpanded ? null : workout.id)}
                     onExercisePress={(name) => router.push(`/exercise/${encodeURIComponent(name)}`)}
+                    onEdit={() => editWorkout(workout)}
+                    onDelete={() => confirmDelete(workout)}
                   />
                 );
               })}
@@ -494,7 +580,7 @@ export default function LoggingScreen() {
             <AppButton onPress={saveWorkout} style={{ minHeight: 56 }}>
               <View style={{ alignItems: "center" }}>
                 <Text style={{ color: colors.onBrand, fontSize: 17, fontWeight: "800" }}>
-                  Finish workout
+                  {editingWorkout ? "Save changes" : "Finish workout"}
                 </Text>
                 <Text style={{ color: colors.onBrand, fontSize: 13, marginTop: 2 }}>
                   {plural(exercises.length, "exercise")} · {plural(setCount, "set")} ·{" "}
@@ -508,6 +594,14 @@ export default function LoggingScreen() {
     </View>
   );
 }
+
+type WorkoutDraft = {
+  title: string;
+  exercises: ExerciseEntry[];
+  done: boolean[][];
+  startTime: number | null;
+  editingWorkout: Workout | null;
+};
 
 const brandText = { color: colors.brand, fontSize: fontSizes.sm, fontWeight: "700" } as const;
 

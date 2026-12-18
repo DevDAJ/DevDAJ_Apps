@@ -20,12 +20,16 @@ export function SessionCard({
   isExpanded,
   onToggle,
   onExercisePress,
+  onEdit,
+  onDelete,
 }: {
   workout: Workout;
   prevWorkout: Workout | null;
   isExpanded: boolean;
   onToggle: () => void;
   onExercisePress: (name: string) => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
   const weightUnit = useAppStore((s) => s.weightUnit);
   const date = new Date(workout.date);
@@ -177,9 +181,44 @@ export function SessionCard({
               )}
             </View>
           ))}
+          {(onEdit || onDelete) && (
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
+              {onEdit && <ActionButton label="Edit" color={colors.brand} onPress={onEdit} />}
+              {onDelete && <ActionButton label="Delete" color={colors.danger} onPress={onDelete} />}
+            </View>
+          )}
         </View>
       )}
     </View>
+  );
+}
+
+function ActionButton({
+  label,
+  color,
+  onPress,
+}: {
+  label: string;
+  color: string;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} workout`}
+      style={{
+        flex: 1,
+        minHeight: 44,
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radii.md,
+      }}
+    >
+      <Text style={{ color, fontSize: 14, fontWeight: "700" }}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 

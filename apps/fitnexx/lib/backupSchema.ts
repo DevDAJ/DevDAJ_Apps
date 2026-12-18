@@ -24,6 +24,8 @@ export const KEYS = {
   MEAL_PHOTOS_MIGRATED: "fitnexx_meal_photos_migrated",
   // Device-local display preference.
   TIME_FORMAT: "fitnexx_time_format",
+  // Device-local in-progress workout draft. Never include in backups or peer sync.
+  ACTIVE_WORKOUT: "fitnexx_active_workout",
 } as const;
 
 const SCHEMA: Record<string, (v: unknown) => boolean> = {

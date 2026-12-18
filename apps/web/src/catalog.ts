@@ -37,8 +37,8 @@ export interface AppEntry {
   logo?: { src: string; alt: string };
   /** Square image for link previews (Open Graph), served from apps/web/public. */
   shareImage?: string;
-  /** Real in-app screenshots (360x768), served from apps/web/public. */
-  screenshots?: { src: string; caption: string }[];
+  /** Real in-app screenshots (360x768) from apps/web/public: dark and light, shown to match the site mode. */
+  screenshots?: { src: string; srcLight: string; caption: string }[];
   highlights: string[];
   line: LineColor;
   /** Short station names for the network map: what this line carries. */
@@ -63,11 +63,31 @@ export const APPS: readonly AppEntry[] = [
     shareImage: "/apps/fitnexx/icon.png",
     // Same images as apps/fitnexx/docs/screenshots (Android dev build, demo data).
     screenshots: [
-      { src: "/apps/fitnexx/screenshots/dashboard.jpg", caption: "Dashboard" },
-      { src: "/apps/fitnexx/screenshots/workout-logging.jpg", caption: "Workout logging" },
-      { src: "/apps/fitnexx/screenshots/workout-history.jpg", caption: "Workout history" },
-      { src: "/apps/fitnexx/screenshots/meals.jpg", caption: "Meals" },
-      { src: "/apps/fitnexx/screenshots/muscles.jpg", caption: "Muscles" },
+      {
+        src: "/apps/fitnexx/screenshots/dashboard.jpg",
+        srcLight: "/apps/fitnexx/screenshots/dashboard-light.jpg",
+        caption: "Dashboard",
+      },
+      {
+        src: "/apps/fitnexx/screenshots/workout-logging.jpg",
+        srcLight: "/apps/fitnexx/screenshots/workout-logging-light.jpg",
+        caption: "Workout logging",
+      },
+      {
+        src: "/apps/fitnexx/screenshots/workout-history.jpg",
+        srcLight: "/apps/fitnexx/screenshots/workout-history-light.jpg",
+        caption: "Workout history",
+      },
+      {
+        src: "/apps/fitnexx/screenshots/meals.jpg",
+        srcLight: "/apps/fitnexx/screenshots/meals-light.jpg",
+        caption: "Meals",
+      },
+      {
+        src: "/apps/fitnexx/screenshots/muscles.jpg",
+        srcLight: "/apps/fitnexx/screenshots/muscles-light.jpg",
+        caption: "Muscles",
+      },
     ],
     highlights: [
       "Workout and meal logging that works offline",

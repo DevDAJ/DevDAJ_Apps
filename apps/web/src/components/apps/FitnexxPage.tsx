@@ -35,17 +35,38 @@ const heading = "text-3xl font-bold tracking-tight sm:text-4xl";
 const pill =
   "inline-flex h-12 items-center gap-2 rounded-full px-6 text-[0.95rem] font-semibold no-underline transition-colors";
 
-/** A phone screen in a rounded frame, as in the app's own screenshots. */
-function Screen({ src, alt, eager }: { src: string; alt: string; eager?: boolean }) {
+/** A phone screen in a rounded frame, in the app's dark or light mode to match the site. */
+function Screen({
+  shot,
+  alt,
+  eager,
+}: {
+  shot: { src: string; srcLight: string };
+  alt: string;
+  eager?: boolean;
+}) {
+  const frame = "h-auto w-full rounded-[1.75rem] border border-border bg-background";
+  const loading = eager ? "eager" : "lazy";
+  // The hidden one is display:none, so a lazy image in the other mode is never downloaded.
   return (
-    <img
-      src={src}
-      alt={alt}
-      width={360}
-      height={768}
-      loading={eager ? "eager" : "lazy"}
-      className="block h-auto w-full rounded-[1.75rem] border border-border bg-background"
-    />
+    <>
+      <img
+        src={shot.src}
+        alt={alt}
+        width={360}
+        height={768}
+        loading={loading}
+        className={cn(frame, "hidden dark:block")}
+      />
+      <img
+        src={shot.srcLight}
+        alt={alt}
+        width={360}
+        height={768}
+        loading={loading}
+        className={cn(frame, "block dark:hidden")}
+      />
+    </>
   );
 }
 
@@ -111,11 +132,7 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
           </div>
           {hero && (
             <div className="mx-auto w-full max-w-60 lg:max-w-none">
-              <Screen
-                src={hero.src}
-                alt={`${app.name} ${hero.caption.toLowerCase()} screen`}
-                eager
-              />
+              <Screen shot={hero} alt={`${app.name} ${hero.caption.toLowerCase()} screen`} eager />
             </div>
           )}
         </div>
@@ -153,7 +170,7 @@ export function FitnexxPage({ app }: { app: AppEntry }) {
                 className="w-[62vw] max-w-64 shrink-0 snap-start md:w-auto md:max-w-none"
               >
                 <figure>
-                  <Screen src={shot.src} alt={`${app.name} ${shot.caption.toLowerCase()} screen`} />
+                  <Screen shot={shot} alt={`${app.name} ${shot.caption.toLowerCase()} screen`} />
                   <figcaption className={cn(label, "mt-3 text-center")}>{shot.caption}</figcaption>
                 </figure>
               </li>

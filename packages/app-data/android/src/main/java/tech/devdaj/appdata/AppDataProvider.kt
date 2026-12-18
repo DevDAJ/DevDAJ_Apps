@@ -43,7 +43,7 @@ class AppDataProvider : ContentProvider() {
       },
       sql,
       null,
-      null,
+      "", // editTable: non-null in newer SDKs, unused because this cursor is read-only
     )
   }
 

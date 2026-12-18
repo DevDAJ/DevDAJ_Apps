@@ -29,12 +29,12 @@ export function messageOf(error: unknown, fallback: string): string {
  */
 export const errorHandler = new Elysia({ name: "shared.errors" })
   .error({ ApiError, BodyTooLargeError })
-  .onError({ as: "global" }, ({ code, error, set, request }) => {
+  .onError({ as: "global" }, async ({ code, error, set, request }) => {
     switch (code) {
       case "ApiError":
         set.status = error.status;
         if (error.status >= 500) {
-          reportApiError(error, {
+          await reportApiError(error, {
             path: new URL(request.url).pathname,
             method: request.method,
             status: error.status,
@@ -69,7 +69,7 @@ export const errorHandler = new Elysia({ name: "shared.errors" })
         const status = statusOf(error) ?? 500;
         set.status = status;
         if (status >= 500) {
-          reportApiError(error, {
+          await reportApiError(error, {
             path: new URL(request.url).pathname,
             method: request.method,
             status,

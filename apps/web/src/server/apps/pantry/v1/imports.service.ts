@@ -275,7 +275,7 @@ export async function importRecipe(
 
   if (cached) {
     // Product choice: cache hits still cost a weekly import, and a short wait keeps them feeling like real work.
-    await Bun.sleep(2_000 + Math.floor(Math.random() * 2_000));
+    await new Promise((resolve) => setTimeout(resolve, 2_000 + Math.floor(Math.random() * 2_000)));
   }
 
   return {

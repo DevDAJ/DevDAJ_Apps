@@ -13,10 +13,10 @@ export function appOfPath(pathname: string): string | null {
   return match ? match[1] : null;
 }
 
-export function reportApiError(
+export async function reportApiError(
   error: unknown,
   info: { path: string; method: string; status: number },
-): void {
+): Promise<void> {
   const app = appOfPath(info.path);
   if (!app) return;
   const apiKey = process.env[`${app.toUpperCase()}_POSTHOG_API_KEY`];
@@ -36,5 +36,6 @@ export function reportApiError(
     method: info.method,
     status: info.status,
   });
-  void client.flush();
+  // Awaited: Workers drop unawaited work once the response is sent.
+  await client.flush();
 }

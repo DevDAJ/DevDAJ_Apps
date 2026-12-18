@@ -21,10 +21,7 @@ function covered(name: string, pantryNames: string[]): boolean {
       return true;
     }
     const pantryWords = words(pantry);
-    return (
-      pantryWords.every((word) => nameWords.includes(word)) ||
-      nameWords.every((word) => pantryWords.includes(word))
-    );
+    return pantryWords.every((word) => nameWords.includes(word));
   });
 }
 
@@ -62,4 +59,31 @@ export function buildGroceryItems(
   return [...merged.values()].sort((a, b) =>
     normalizeName(a.name).localeCompare(normalizeName(b.name)),
   );
+}
+
+export function itemsToStock(
+  items: Pick<GroceryItem, "name" | "checked">[],
+  pantry: PantryItem[],
+): string[] {
+  const pantryNames = new Set(pantry.map((item) => normalizeName(item.name)));
+  const seen = new Set<string>();
+  const names: string[] = [];
+
+  for (const item of items) {
+    if (!item.checked) {
+      continue;
+    }
+    const name = item.name.trim();
+    if (!name) {
+      continue;
+    }
+    const normalized = normalizeName(name);
+    if (pantryNames.has(normalized) || seen.has(normalized)) {
+      continue;
+    }
+    seen.add(normalized);
+    names.push(name);
+  }
+
+  return names;
 }

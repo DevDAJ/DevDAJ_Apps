@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { buildGroceryItems, normalizeName } from "./grocery";
+import { buildGroceryItems, itemsToStock, normalizeName } from "./grocery";
 import type { Ingredient, PantryItem, Recipe } from "./types";
 
 function recipe(title: string, ingredients: Ingredient[]): Recipe {
@@ -60,6 +60,22 @@ describe("buildGroceryItems", () => {
       pantry("rice"),
     );
     expect(items).toEqual([{ name: "Ricotta", quantity: 1, unit: "cup" }]);
+  });
+
+  test("keeps an ingredient when only the pantry name has extra words", () => {
+    const items = buildGroceryItems(
+      [recipe("Garlic bread", [{ name: "Garlic", quantity: 2, unit: null }])],
+      pantry("garlic powder"),
+    );
+    expect(items).toEqual([{ name: "Garlic", quantity: 2, unit: null }]);
+  });
+
+  test("skips an ingredient covered by a whole pantry word", () => {
+    const items = buildGroceryItems(
+      [recipe("Dressing", [{ name: "Olive oil", quantity: null, unit: null }])],
+      pantry("oil"),
+    );
+    expect(items).toEqual([]);
   });
 
   test("merges the same normalized name with the same unit", () => {
@@ -124,5 +140,39 @@ describe("buildGroceryItems", () => {
 
   test("returns nothing when recipes have no ingredients", () => {
     expect(buildGroceryItems([recipe("Empty", [])], [])).toEqual([]);
+  });
+});
+
+describe("itemsToStock", () => {
+  test("ignores unchecked items", () => {
+    expect(itemsToStock([{ name: "Milk", checked: false }], [])).toEqual([]);
+  });
+
+  test("ignores items already in the pantry", () => {
+    expect(itemsToStock([{ name: "apples", checked: true }], pantry("Apple"))).toEqual([]);
+  });
+
+  test("collapses duplicates and keeps the first spelling", () => {
+    expect(
+      itemsToStock(
+        [
+          { name: "Tomatoes", checked: true },
+          { name: "tomatoes", checked: true },
+        ],
+        [],
+      ),
+    ).toEqual(["Tomatoes"]);
+  });
+
+  test("skips blank names and trims kept names", () => {
+    expect(
+      itemsToStock(
+        [
+          { name: "  ", checked: true },
+          { name: "  Bread  ", checked: true },
+        ],
+        [],
+      ),
+    ).toEqual(["Bread"]);
   });
 });

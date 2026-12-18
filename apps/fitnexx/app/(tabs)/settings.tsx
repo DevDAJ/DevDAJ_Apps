@@ -31,6 +31,7 @@ import {
   ScreenTitle,
   SectionLabel,
 } from "../../components/shared/ui";
+import { formatTime, TimeWheelPicker } from "../../components/shared/TimeWheelPicker";
 import { SyncSheet } from "../../components/sync/SyncSheet";
 import { clearLegacyAIKeys } from "../../lib/ai";
 import { ACTIVITY_LEVELS, fmtWeight } from "../../lib/bodyMetrics";
@@ -47,10 +48,17 @@ import {
 } from "../../lib/export";
 import { storage } from "../../lib/storage";
 import { useAppStore } from "../../lib/store";
-import { forgetSyncPeer } from "../../lib/sync";
+import { forgetSyncPeer, getSyncPeer } from "../../lib/sync";
 import { getTelemetryConsent, setTelemetryConsent } from "../../lib/telemetry";
 import { colors, spacing } from "../../lib/theme";
-import type { BodyMetrics, HabitReminder, MetricsReminder, WeightUnit } from "../../lib/types";
+import type {
+  BodyMetrics,
+  HabitReminder,
+  MetricsReminder,
+  TimeFormat,
+  WeightUnit,
+} from "../../lib/types";
+import { uses24HourClock } from "../../components/shared/TimeWheelPicker";
 
 const DEFAULT_REMINDER: MetricsReminder = {
   enabled: false,
@@ -62,78 +70,11 @@ const DEFAULT_REMINDER: MetricsReminder = {
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function fmtTime(hour: number, minute: number): string {
-  const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  const ampm = hour < 12 ? "AM" : "PM";
-  return `${h12}:${String(minute).padStart(2, "0")} ${ampm}`;
-}
-
-function StepButton({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={{
-        width: 40,
-        height: 40,
-        borderRadius: 10,
-        backgroundColor: colors.surfaceRaised,
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-        borderColor: colors.border,
-      }}
-    >
-      <Text style={{ color: colors.text, fontSize: 18, fontWeight: "700" }}>{label}</Text>
-    </TouchableOpacity>
-  );
-}
-
-function TimeStepper({
-  hour,
-  minute,
-  onChange,
-}: {
-  hour: number;
-  minute: number;
-  onChange: (hour: number, minute: number) => void;
-}) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <StepButton label="-" onPress={() => onChange((hour + 23) % 24, minute)} />
-      <Text
-        style={{
-          color: colors.text,
-          fontSize: 22,
-          fontWeight: "700",
-          flex: 1,
-          textAlign: "center",
-        }}
-      >
-        {fmtTime(hour, minute)}
-      </Text>
-      <StepButton label="+" onPress={() => onChange((hour + 1) % 24, minute)} />
-      <View style={{ width: 2, height: 26, backgroundColor: colors.border }} />
-      <StepButton label="-" onPress={() => onChange(hour, (minute + 55) % 60)} />
-      <Text
-        style={{
-          color: colors.text,
-          fontSize: 22,
-          fontWeight: "700",
-          flex: 1,
-          textAlign: "center",
-        }}
-      >
-        {String(minute).padStart(2, "0")}
-      </Text>
-      <StepButton label="+" onPress={() => onChange(hour, (minute + 5) % 60)} />
-    </View>
-  );
-}
-
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const weightUnit = useAppStore((s) => s.weightUnit);
   const setWeightUnit = useAppStore((s) => s.setWeightUnit);
+  const timeFormat = useAppStore((s) => s.timeFormat);
   const bodyMetrics = useAppStore((s) => s.bodyMetrics);
   const addBodyMetrics = useAppStore((s) => s.addBodyMetrics);
   const metricsReminder = useAppStore((s) => s.metricsReminder);
@@ -215,7 +156,7 @@ export default function SettingsScreen() {
         if (next.enabled) {
           Alert.alert(
             "Reminder set",
-            `Fitnexx will remind you ${next.frequency}ly at ${fmtTime(next.hour, next.minute)}.`,
+            `Fitnexx will remind you ${next.frequency}ly at ${formatTime(next.hour, next.minute)}.`,
           );
         } else {
           Alert.alert("Reminder off", "Your metrics reminder is turned off.");
@@ -237,26 +178,32 @@ export default function SettingsScreen() {
   };
 
   const clearAllData = () => {
-    Alert.alert(
-      "Clear All Data",
-      "This will permanently delete all workouts, templates, and settings. This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            await AsyncStorage.clear();
-            await storage.clearSharedData();
-            await clearLegacyAIKeys();
-            await forgetSyncPeer();
-            clearCache();
-            useAppStore.getState().loadAll();
-            Alert.alert("Done", "All data cleared.");
+    void (async () => {
+      const peer = await getSyncPeer();
+      const peerWarning = peer
+        ? " This phone is paired for sync. If the two phones sync again, the other phone will lose this data too."
+        : "";
+      Alert.alert(
+        "Clear All Data",
+        `This will permanently delete all workouts, templates, and settings. This cannot be undone.${peerWarning}`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Delete",
+            style: "destructive",
+            onPress: async () => {
+              await AsyncStorage.clear();
+              await storage.clearSharedData();
+              await clearLegacyAIKeys();
+              await forgetSyncPeer();
+              clearCache();
+              useAppStore.getState().loadAll();
+              Alert.alert("Done", "All data cleared.");
+            },
           },
-        },
-      ],
-    );
+        ],
+      );
+    })();
   };
 
   const runExport = async () => {
@@ -378,7 +325,7 @@ export default function SettingsScreen() {
             "Reminder set",
             `Fitnexx will remind you to ${
               key === "training" ? "log workouts on training days" : "log meals"
-            } at ${fmtTime(next.hour, next.minute)}.`,
+            } at ${formatTime(next.hour, next.minute)}.`,
           );
         } else {
           Alert.alert("Reminder off", "That reminder is turned off.");
@@ -675,139 +622,11 @@ export default function SettingsScreen() {
             >
               TIME
             </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <TouchableOpacity
-                onPress={() => {
-                  const h = (reminder.hour + 23) % 24;
-                  updateReminder({ ...reminder, hour: h }, false);
-                }}
-                disabled={saving}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 10,
-                  backgroundColor: colors.surfaceRaised,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.text,
-                    fontSize: 18,
-                    fontWeight: "700",
-                  }}
-                >
-                  -
-                </Text>
-              </TouchableOpacity>
-              <Text
-                style={{
-                  color: colors.text,
-                  fontSize: 22,
-                  fontWeight: "700",
-                  flex: 1,
-                  textAlign: "center",
-                }}
-              >
-                {fmtTime(reminder.hour, reminder.minute)}
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  const h = (reminder.hour + 1) % 24;
-                  updateReminder({ ...reminder, hour: h }, false);
-                }}
-                disabled={saving}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 10,
-                  backgroundColor: colors.surfaceRaised,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.text,
-                    fontSize: 18,
-                    fontWeight: "700",
-                  }}
-                >
-                  +
-                </Text>
-              </TouchableOpacity>
-              <View style={{ width: 2, height: 26, backgroundColor: colors.border }} />
-              <TouchableOpacity
-                onPress={() => {
-                  const m = (reminder.minute + 55) % 60;
-                  updateReminder({ ...reminder, minute: m }, false);
-                }}
-                disabled={saving}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 10,
-                  backgroundColor: colors.surfaceRaised,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.text,
-                    fontSize: 18,
-                    fontWeight: "700",
-                  }}
-                >
-                  -
-                </Text>
-              </TouchableOpacity>
-              <Text
-                style={{
-                  color: colors.text,
-                  fontSize: 22,
-                  fontWeight: "700",
-                  flex: 1,
-                  textAlign: "center",
-                }}
-              >
-                {String(reminder.minute).padStart(2, "0")}
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  const m = (reminder.minute + 5) % 60;
-                  updateReminder({ ...reminder, minute: m }, false);
-                }}
-                disabled={saving}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 10,
-                  backgroundColor: colors.surfaceRaised,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <Text
-                  style={{
-                    color: colors.text,
-                    fontSize: 18,
-                    fontWeight: "700",
-                  }}
-                >
-                  +
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <TimeWheelPicker
+              hour={reminder.hour}
+              minute={reminder.minute}
+              onChange={(hour, minute) => updateReminder({ ...reminder, hour, minute }, false)}
+            />
           </>
         )}
       </Card>
@@ -906,7 +725,7 @@ export default function SettingsScreen() {
                       ? "FIRES ON YOUR SCHEDULE DAYS, OR DAILY IF NO SCHEDULE"
                       : "TIME"}
                   </Text>
-                  <TimeStepper
+                  <TimeWheelPicker
                     hour={hr.hour}
                     minute={hr.minute}
                     onChange={(hour, minute) => updateHabit(key, { ...hr, hour, minute }, false)}
@@ -1041,6 +860,67 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           ))}
         </View>
+      </View>
+
+      <View
+        style={{
+          backgroundColor: colors.surface,
+          borderRadius: 14,
+          padding: 16,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <Text
+          style={{
+            color: colors.textMuted,
+            fontSize: 12,
+            fontWeight: "600",
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+            marginBottom: 12,
+          }}
+        >
+          Time Format
+        </Text>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(
+            [
+              { label: "Phone", value: "auto" },
+              { label: "12H", value: "12h" },
+              { label: "24H", value: "24h" },
+            ] as { label: string; value: TimeFormat }[]
+          ).map((option) => (
+            <TouchableOpacity
+              key={option.value}
+              onPress={() => void useAppStore.getState().setTimeFormat(option.value)}
+              style={{
+                flex: 1,
+                backgroundColor: timeFormat === option.value ? colors.brand : colors.surfaceRaised,
+                borderRadius: 10,
+                padding: 14,
+                alignItems: "center",
+                borderWidth: 1,
+                borderColor: timeFormat === option.value ? colors.brand : colors.border,
+              }}
+            >
+              <Text
+                style={{
+                  color: timeFormat === option.value ? colors.onBrand : colors.textSecondary,
+                  fontSize: 15,
+                  fontWeight: "700",
+                }}
+              >
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {timeFormat === "auto" ? (
+          <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 10 }}>
+            {`Following your phone: ${uses24HourClock() ? "24-hour" : "12-hour"}`}
+          </Text>
+        ) : null}
       </View>
 
       <View

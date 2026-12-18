@@ -53,7 +53,8 @@
         {
           "app": "fitnexx"
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "extra": {
       "router": {},
